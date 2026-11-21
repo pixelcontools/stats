@@ -1,8 +1,8 @@
 """
 Fetch user profiles from GeoPixels API and produce userdata_pixelcons.json for the stats site.
 
-Fetches all users (IDs 1–20000), filters for PIXELCONS guild members,
-and writes the compact userdata_pixelcons.json used by the site.
+Scans user IDs 1–20000, adds current PIXELCONS members, and refreshes
+previously tracked members even after they leave the guild.
 
 Usage:
     python scripts/fetch_users.py            # fetch + filter only
@@ -14,13 +14,12 @@ reprocess PIXELCONS membership without re-fetching from the API.
 Requires: requests  (pip install requests)
 """
 import argparse
-import re
 import requests
 import json
 import time
 import concurrent.futures
-from datetime import datetime, timezone
 from typing import Optional, Dict
+from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 
 API_URL = "https://geopixels.net/GetUserProfile"
 TOTAL_USERS = 20000
@@ -29,17 +28,6 @@ PAUSE_SECONDS = 6  # Pause between batches to be API-courteous
 
 session = requests.Session()
 session.headers.update({"Content-Type": "application/json"})
-
-
-def is_pixelcons_member(user: Dict) -> bool:
-    """Check if a user belongs to the PIXELCONS guild.
-
-    Strips HTML from guildTag and looks for 'PIXELCONS' in the plain text,
-    so it keeps working even if the tag styling/spans change.
-    """
-    tag = user.get("guildTag") or ""
-    plain = re.sub(r"<[^>]+>", "", tag).strip()
-    return "PIXELCONS" in plain.upper()
 
 
 def fetch_user(user_id: int, retries: int = 2) -> Optional[Dict]:
@@ -54,22 +42,14 @@ def fetch_user(user_id: int, retries: int = 2) -> Optional[Dict]:
         try:
             response = session.post(API_URL, json={"targetId": user_id}, timeout=10)
             response.raise_for_status()
-            return response.json()
+            profile = response.json()
+            if isinstance(profile, dict) and profile.get("id") == user_id:
+                return profile
+            return None
         except Exception:
             if attempt < retries:
                 time.sleep(1)
     return None
-
-
-def to_compact(user: Dict) -> Dict:
-    """Convert a raw user profile to compact format (i=id, n=name, l=level, e=experience, c=colors)."""
-    return {
-        "i": user["id"],
-        "n": user.get("name", ""),
-        "l": user.get("level", 0),
-        "e": user.get("experience", 0),
-        "c": user.get("colors", ""),
-    }
 
 
 def main():
@@ -116,24 +96,18 @@ def main():
             json.dump(all_users, f, ensure_ascii=False)
         print(f"Raw dump saved to {raw_output} ({len(all_users)} users)")
 
-    # Filter to PIXELCONS members only
-    pixelcons = [u for u in all_users if is_pixelcons_member(u)]
-    compact = [to_compact(u) for u in pixelcons]
-
-    # Write userdata_pixelcons.json at repo root (deploy workflow copies it to docs/)
-    output = "userdata_pixelcons.json"
-    output_data = {
-        "lastUpdated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "members": compact,
-    }
-    with open(output, "w", encoding="utf-8") as f:
-        json.dump(output_data, f, ensure_ascii=False)
+    if not all_users:
+        raise SystemExit("No profiles fetched. The roster was not updated.")
+    roster = load_roster(allow_missing=True)
+    previous_count = len(roster)
+    merge_profiles(roster, all_users)
+    write_roster(roster)
 
     total_time = time.time() - start_time
     print("-" * 60)
     print(f"Total users fetched: {len(all_users)}")
-    print(f"PIXELCONS members:   {len(pixelcons)}")
-    print(f"Wrote {output} (PIXELCONS members only — {len(compact)} users)")
+    print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
+    print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
     print(f"Total time: {total_time:.1f}s ({total_time / 60:.1f} minutes)")
 
 

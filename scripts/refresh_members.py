@@ -1,11 +1,11 @@
 """
-Refresh color ownership data for known PIXELCONS members.
+Refresh color ownership for all tracked current and former PIXELCONS members.
 
 Reads the existing userdata_pixelcons.json to get the list of known member IDs,
 re-fetches each profile from the GeoPixels API, and writes an updated
 userdata_pixelcons.json with the latest colors and level for each member.
 
-This is much faster than fetch_users.py (104 requests vs 13,000).
+This is much faster than scanning all user IDs with fetch_users.py.
 Use this for routine data refreshes. Use fetch_users.py only when you
 need to discover newly joined PIXELCONS members.
 
@@ -14,12 +14,11 @@ Usage:
 
 Requires: requests  (pip install requests)
 """
-import json
 import requests
 import concurrent.futures
 import time
-from datetime import datetime, timezone
 from typing import Optional, Dict
+from member_data import PIXELCONS_LEADER_ID, ROSTER_PATH, load_roster, update_profile, write_roster
 
 API_URL = "https://geopixels.net/GetUserProfile"
 BATCH_SIZE = 20
@@ -33,44 +32,27 @@ def fetch_user(user_id: int) -> Optional[Dict]:
     try:
         response = session.post(API_URL, json={"targetId": user_id}, timeout=10)
         response.raise_for_status()
-        return response.json()
+        profile = response.json()
+        if isinstance(profile, dict) and profile.get("id") == user_id:
+            return profile
+        print(f"  Warning: invalid profile for user {user_id}")
+        return None
     except Exception as e:
         print(f"  Warning: failed to fetch user {user_id}: {e}")
         return None
 
 
 def main():
-    with open("userdata_pixelcons.json", "r", encoding="utf-8") as f:
-        existing = json.load(f)
+    roster = load_roster()
+    member_ids = list(roster)
 
-    if not existing:
-        print("Error: userdata_pixelcons.json is empty or invalid.")
-        return
-
-    if isinstance(existing, dict):
-        existing = existing.get("members", [])
-
-    if not isinstance(existing, list) or not existing:
-        print("Error: userdata_pixelcons.json does not contain any members.")
-        return
-
-    # Validate this is compact format (has 'i' key, not raw API format)
-    if "id" in existing[0]:
-        print("Error: userdata_pixelcons.json appears to be raw API format, not compact format.")
-        print("This script expects the compact userdata_pixelcons.json produced by this repo.")
-        return
-
-    member_ids = [u["i"] for u in existing]
-    # Keep a dict of existing data as fallback if a fetch fails
-    existing_by_id = {u["i"]: u for u in existing}
-
-    print(f"Refreshing {len(member_ids)} known PIXELCONS members...")
+    print(f"Refreshing {len(member_ids)} tracked PIXELCONS members (current and former)...")
     print(f"Batch size: {BATCH_SIZE}, Pause: {PAUSE_SECONDS}s between batches")
     print("-" * 60)
 
     start_time = time.time()
-    updated = []
     failed = []
+    guild_tags = {}
 
     for batch_start in range(0, len(member_ids), BATCH_SIZE):
         batch = member_ids[batch_start : batch_start + BATCH_SIZE]
@@ -79,18 +61,12 @@ def main():
             results = list(executor.map(fetch_user, batch))
 
         for user_id, result in zip(batch, results):
-            if result:
-                updated.append({
-                    "i": result["id"],
-                    "n": result.get("name", existing_by_id[user_id]["n"]),
-                    "l": result.get("level", existing_by_id[user_id]["l"]),
-                    "e": result.get("experience", existing_by_id[user_id].get("e", 0)),
-                    "c": result.get("colors", existing_by_id[user_id]["c"]),
-                })
-            else:
-                # Keep previous data for this user rather than losing them
-                updated.append(existing_by_id[user_id])
+            if result is None:
                 failed.append(user_id)
+                continue
+            roster[user_id] = update_profile(result, roster[user_id])
+            if "guildTag" in result:
+                guild_tags[user_id] = result["guildTag"]
 
         elapsed = time.time() - start_time
         done = min(batch_start + BATCH_SIZE, len(member_ids))
@@ -99,20 +75,32 @@ def main():
         if batch_start + BATCH_SIZE < len(member_ids):
             time.sleep(PAUSE_SECONDS)
 
-    output_data = {
-        "lastUpdated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "members": updated,
-    }
-    with open("userdata_pixelcons.json", "w", encoding="utf-8") as f:
-        json.dump(output_data, f, ensure_ascii=False)
+    if len(failed) == len(roster):
+        raise SystemExit("No profiles refreshed. The roster was not updated.")
+    write_roster(roster)
 
     total_time = time.time() - start_time
     print("-" * 60)
     print(f"Done in {total_time:.1f}s")
-    print(f"Members refreshed: {len(updated) - len(failed)}/{len(member_ids)}")
+    print(f"Members refreshed: {len(roster) - len(failed)}/{len(roster)}")
     if failed:
         print(f"Failed (kept old data): {failed}")
-    print(f"Wrote userdata_pixelcons.json")
+    if PIXELCONS_LEADER_ID not in roster:
+        leader = fetch_user(PIXELCONS_LEADER_ID)
+        if leader:
+            guild_tags[PIXELCONS_LEADER_ID] = leader.get("guildTag")
+    reference_tag = guild_tags.get(PIXELCONS_LEADER_ID)
+    no_tag = [f"{roster[uid]['n']}#{uid}" for uid in roster if uid in guild_tags and not guild_tags[uid]]
+    print(f"Tracked profiles with no guild tag ({len(no_tag)}): {', '.join(no_tag)}")
+    if reference_tag:
+        other_tag = [
+            f"{roster[uid]['n']}#{uid}" for uid in roster
+            if guild_tags.get(uid) and guild_tags[uid] != reference_tag
+        ]
+        print(f"Tracked profiles with a different guild tag ({len(other_tag)}): {', '.join(other_tag)}")
+    else:
+        print(f"Current guild tag comparison unavailable: no tag returned for #{PIXELCONS_LEADER_ID}.")
+    print(f"Wrote {ROSTER_PATH}")
 
 
 if __name__ == "__main__":

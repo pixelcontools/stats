@@ -1,6 +1,6 @@
 ---
 name: refresh-member-colors
-description: "Use when the user says 'refresh member colors', 'update pixel ownership', 'refresh the stats data for known members', or 'Update the data for this application' when a fast refresh is needed. Re-fetches color ownership data ONLY for the known PIXELCONS members already in userdata.json — takes ~5 seconds instead of 26 minutes. Does NOT discover new members. Starts local server, validates app in browser via Playwright MCP, then provides git commands. Does NOT push automatically."
+description: "Use for a quick stats refresh of current and former PIXELCONS members already tracked in userdata_pixelcons.json. Starts a local server, validates the app in a browser, then provides deployment commands."
 argument-hint: "No arguments needed"
 ---
 
@@ -8,13 +8,13 @@ argument-hint: "No arguments needed"
 
 ## What This Skill Does
 
-Refreshes pixel color ownership data for the **known PIXELCONS members** already in `userdata_pixelcons.json`. Skips the full 13k user sweep entirely — done in ~5 seconds. Use this for routine updates. Use `fetch_users.py` only when discovering newly joined members.
+Refreshes color ownership for everyone already tracked in `userdata_pixelcons.json`, including former PIXELCONS members. Use this for routine updates. Use `fetch_users.py` to discover additional members.
 
 ## Endpoint
 
 `POST https://geopixels.net/GetUserProfile` with body `{"targetId": <id>}`  
 Returns `colors` (comma-separated decimal values), `level`, `name`, etc.  
-The script reads known IDs from the existing `userdata.json` and re-queries only those.
+The script reads known IDs from `userdata_pixelcons.json` and re-queries them.
 
 ## Procedure
 
@@ -32,6 +32,7 @@ This will:
 - Read the known member IDs from `userdata_pixelcons.json`
 - Batch-fetch each profile from the API (20 concurrent, 1s pause between batches)
 - Preserve old data for any user whose fetch fails (no data loss)
+- Keep every tracked ID and report profiles with no guild tag or a tag different from PIXELCONS leader dvh (ID 1607)
 - Overwrite `userdata_pixelcons.json` with updated colors and levels
 
 After it finishes, confirm the output shows `Members refreshed: <number>/<number>` (or note any failures).
@@ -64,7 +65,6 @@ Proceed when output is `True`.
 ```powershell
 Stop-Job $job -ErrorAction SilentlyContinue
 Remove-Job $job -ErrorAction SilentlyContinue
-Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
 ```
 
 ### Step 5 — Provide Git Commands

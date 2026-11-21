@@ -13,32 +13,9 @@ Then run this script (defaults to scripts/users.json):
     python scripts/update_data.py <path-to-users.json>   # custom path
 """
 import json
-import re
 import sys
 import os
-from datetime import datetime, timezone
-
-
-def is_pixelcons_member(user: dict) -> bool:
-    """Check if a user belongs to the PIXELCONS guild.
-
-    Strips HTML from guildTag and looks for 'PIXELCONS' in the plain text,
-    so it keeps working even if the tag styling/spans change.
-    """
-    tag = user.get("guildTag") or ""
-    plain = re.sub(r"<[^>]+>", "", tag).strip()
-    return "PIXELCONS" in plain.upper()
-
-
-def to_compact(user: dict) -> dict:
-    """Convert a raw user profile to compact format (i=id, n=name, l=level, e=experience, c=colors)."""
-    return {
-        "i": user["id"],
-        "n": user.get("name", ""),
-        "l": user.get("level", 0),
-        "e": user.get("experience", 0),
-        "c": user.get("colors", ""),
-    }
+from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 
 
 DEFAULT_RAW = "scripts/users.json"
@@ -56,20 +33,18 @@ def main():
     with open(input_path, "r", encoding="utf-8") as f:
         users = json.load(f)
 
-    pixelcons = [u for u in users if is_pixelcons_member(u)]
-    compact = [to_compact(u) for u in pixelcons]
-
-    output = "userdata_pixelcons.json"
-    output_data = {
-        "lastUpdated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "members": compact,
-    }
-    with open(output, "w", encoding="utf-8") as f:
-        json.dump(output_data, f, ensure_ascii=False)
+    if not isinstance(users, list) or not users or any(
+        not isinstance(user, dict) or "id" not in user for user in users
+    ):
+        raise SystemExit("Expected a non-empty list of raw GeoPixels profiles.")
+    roster = load_roster(allow_missing=True)
+    previous_count = len(roster)
+    merge_profiles(roster, users)
+    write_roster(roster)
 
     print(f"Total users in source: {len(users)}")
-    print(f"PIXELCONS members:     {len(pixelcons)}")
-    print(f"Wrote {output}")
+    print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
+    print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
 
 
 if __name__ == "__main__":
