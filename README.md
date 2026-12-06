@@ -18,6 +18,10 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - **Most Shared Colors**: Users with the highest cumulative shared colors
 - **Most Unique Colors**: Users with the most colors owned by no one else
 
+### 🎉 Events
+- **Event Leaderboard**: Top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted
+- Refresh with `python scripts/fetch_events.py`
+
 ### 👤 User Details
 - Click any username to see their profile
 - View level, total colors, and guild tag

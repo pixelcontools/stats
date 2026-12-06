@@ -119,10 +119,11 @@ function initializeApp() {
     initTop500();
     initTopPartners();
     initRankings();
+    loadEventLeaderboard();
 }
 
 // Tab switching with hash routing
-const VALID_TABS = ['top500', 'partners', 'rankings'];
+const VALID_TABS = ['top500', 'partners', 'rankings', 'events'];
 const DEFAULT_TAB = 'rankings';
 
 function activateTab(tabId) {
@@ -850,6 +851,61 @@ function renderLevelRanking() {
     });
 
     tbody.innerHTML = html;
+}
+
+// EVENTS TAB
+function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+async function loadEventLeaderboard() {
+    const meta = document.getElementById('eventMeta');
+    const tbody = document.querySelector('#eventTable tbody');
+    try {
+        const response = await fetch('event_leaderboard.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        renderEventLeaderboard(data);
+    } catch (error) {
+        console.error('Error loading event leaderboard:', error);
+        meta.textContent = 'Event data is not available yet.';
+        tbody.innerHTML = '';
+    }
+}
+
+function renderEventLeaderboard(data) {
+    const meta = document.getElementById('eventMeta');
+    const tbody = document.querySelector('#eventTable tbody');
+    const entries = data.entries || [];
+
+    const parts = [`Top ${entries.length} players by event pixels`];
+    if (data.participants) parts.push(`${data.participants.toLocaleString()} players with event pixels`);
+    if (data.lastUpdated) {
+        const d = new Date(data.lastUpdated);
+        parts.push('as of ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+            + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }));
+    }
+    meta.textContent = parts.join(' · ');
+
+    const memberIds = new Set(processedData.users.map(u => u.id));
+    tbody.innerHTML = entries.map((entry, index) => {
+        const label = `${escapeHtml(entry.n)}#${entry.i}`;
+        const isMember = memberIds.has(entry.i);
+        const userCell = isMember
+            ? `<span class="user-name" data-user-id="${entry.i}">${label}</span> <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
+            : label;
+        return `
+            <tr${isMember ? ' class="event-member-row"' : ''}>
+                <td>${index + 1}</td>
+                <td>${userCell}</td>
+                <td>${escapeHtml(entry.g) || '<span class="event-no-guild">—</span>'}</td>
+                <td>${entry.l ?? ''}</td>
+                <td>${Number(entry.p).toLocaleString()}</td>
+            </tr>
+        `;
+    }).join('');
 }
 
 // Initialize when DOM is ready

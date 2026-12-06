@@ -1,0 +1,145 @@
+---
+name: update-event-leaderboard
+description: "Use when the user asks to update, refresh, or rescan the event leaderboard / event pixels / Events tab on pixelcontools.github.io/stats. Scans GeoPixels user IDs 1–25000 for eventPixels, rebuilds event_leaderboard.json (top 100), validates locally in the browser, commits and pushes to main, waits for the Pages deploy, and confirms the live site serves the new data."
+argument-hint: "Optional: --max-id N to scan past 25000"
+---
+
+# Update Event Leaderboard
+
+## What This Skill Does
+
+Refreshes the **Events** tab (`#events`) of https://pixelcontools.github.io/stats/ end to end:
+scan → rebuild `event_leaderboard.json` → local check → commit + push → deploy → live check.
+
+The user asked for this skill to push without a separate confirmation. Pushing is part of the job.
+
+## Facts
+
+- Repo: `C:\Users\jr\Documents\GitHub\stats` → `github.com/pixelcontools/stats`, branch `main`.
+- Endpoint: `POST https://geopixels.net/GetUserProfile`, body `{"targetId": <id>}`, header
+  `Content-Type: application/json`. No auth needed. Missing IDs return HTTP 404 `Target user not found.`
+- Field: `eventPixels` (int). Also used: `name`, `level`, `guildName`.
+- `event_leaderboard.json` shape:
+  `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}]}`
+  (i=id, n=name, p=eventPixels, l=level, g=guildName). Ranked by eventPixels desc, ID asc on ties;
+  players with 0 are left out.
+- Scripts: `scripts/fetch_events.py` (scan, ~75 min for 25k IDs at 50/batch + 6s pause) and
+  `scripts/event_data.py` (shared builder). `scripts/fetch_users.py` (full PIXELCONS scan, also 25k)
+  writes the same leaderboard as a by-product, so after a full stats scan the event data is already fresh.
+- Deploy: `.github/workflows/deploy.yml` copies `event_leaderboard.json` into `docs/` on every push to `main`.
+- `app.js` loads `event_leaderboard.json` with `cache: 'no-cache'`; PIXELCONS members in the top 100
+  are highlighted and clickable.
+
+## Procedure
+
+Follow every step in order.
+
+### Step 1 — Sync the repo
+
+```powershell
+cd C:\Users\jr\Documents\GitHub\stats
+git fetch origin
+git merge --ff-only origin/main
+```
+
+If the fast-forward fails, stop and tell the user (someone else pushed conflicting work).
+
+### Step 2 — Scan
+
+Tell the user the scan takes about 75 minutes, then run it in the background (Bash `run_in_background`)
+and wait for the completion notice. Do not poll.
+
+```bash
+cd /c/Users/jr/Documents/GitHub/stats
+PYTHONIOENCODING=utf-8 python -u scripts/fetch_events.py
+```
+
+Exit codes:
+- `0` — done.
+- `2` — a valid user ID was found within 1000 of the scan limit: the site has grown. Rerun with
+  `--max-id` raised by 5000, and bump `DEFAULT_MAX_ID` in `fetch_events.py` and `TOTAL_USERS` in
+  `fetch_users.py` to match, then include those script changes in the commit.
+- other — read the log; nothing is written when no profiles come back.
+
+If the output ends with `WARNING: N IDs failed after retries`, and N is more than ~1% of the profiles
+found, rerun the scan; a few failures are acceptable.
+
+To rebuild from an existing raw dump instead of the API (no network):
+`python scripts/fetch_events.py --from-raw scripts/users.json`
+
+### Step 3 — Sanity-check against the published data
+
+```bash
+PYTHONIOENCODING=utf-8 python - <<'EOF'
+import json, subprocess
+new = json.load(open("event_leaderboard.json", encoding="utf-8"))
+try:
+    old = json.loads(subprocess.check_output(["git", "show", "HEAD:event_leaderboard.json"]).decode("utf-8"))
+except subprocess.CalledProcessError:
+    old = {"entries": [], "participants": 0}
+oldp = {e["i"]: e["p"] for e in old["entries"]}
+print("entries", len(new["entries"]), "participants", old.get("participants"), "->", new["participants"])
+print("highest id", new["maxIdFound"], "scanned through", new["scannedThrough"])
+for r, e in enumerate(new["entries"][:10], 1):
+    print(r, f'{e["n"]}#{e["i"]}', e["p"], f'(+{e["p"] - oldp[e["i"]]})' if e["i"] in oldp else "(new)")
+EOF
+```
+
+Expect: 100 entries (fewer only if fewer players have event pixels), participants not dropping sharply,
+top scores mostly equal or higher. A large drop usually means a failed scan — rerun before publishing.
+(A new event resetting `eventPixels` is the exception; confirm with the user if scores dropped across the board.)
+
+### Step 4 — Validate locally
+
+Start a server in the background:
+
+```bash
+cd /c/Users/jr/Documents/GitHub/stats && python -m http.server 8000
+```
+
+With the built-in browser (`mcp__Claude_Browser__*`):
+1. Navigate to `http://localhost:8000/#events`.
+2. `get_page_text` / `read_page`: the Events tab is active, `#eventMeta` shows the new date, the
+   table has the expected row count, row 1 matches Step 3.
+3. `read_console_messages` with `onlyErrors: true`: no errors except a possible `favicon.ico` 404.
+4. Quick check that `#rankings` still renders.
+
+Stop the server afterwards (TaskStop on the background task). Report PASS/FAIL; on FAIL stop here.
+
+### Step 5 — Commit and push
+
+Stage only what this update changed — never `git add -A` (the repo has unrelated untracked files).
+
+```bash
+cd /c/Users/jr/Documents/GitHub/stats
+git add event_leaderboard.json            # plus any script changes from Step 2
+git commit -m "chore: refresh event leaderboard (<YYYY-MM-DD>)"
+git push origin main
+```
+
+End the commit message with the attribution line from the session's system reminder, if any.
+
+### Step 6 — Wait for the deploy
+
+```bash
+gh run list --repo pixelcontools/stats --workflow "Deploy to GitHub Pages" --limit 1 --json databaseId,headSha,status
+gh run watch <databaseId> --repo pixelcontools/stats --exit-status
+```
+
+Confirm `headSha` equals the pushed commit (`git rev-parse HEAD`). Deploys take ~25 s.
+
+### Step 7 — Verify the live site
+
+```bash
+curl -s "https://pixelcontools.github.io/stats/event_leaderboard.json?nocache=$(date +%s)" \
+  | python -c "import sys,json; d=json.load(sys.stdin); print(d['lastUpdated'], len(d['entries']), d['entries'][0])"
+```
+
+`lastUpdated` must equal the local file's. Pages CDN can lag a minute or two; retry a few times
+before calling it a failure. Then open `https://pixelcontools.github.io/stats/#events` in the built-in
+browser and confirm the meta line date and row 1.
+
+### Step 8 — Report
+
+Give the user: scan stats (profiles found, highest ID, participants, failures), the top 5, notable
+movers/new entries, the commit SHA, and PASS for local + live checks.

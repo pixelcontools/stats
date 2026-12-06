@@ -29,6 +29,7 @@ jobs:
       - name: Copy Source Files
         run: |
           cp userdata_pixelcons.json docs/userdata_pixelcons.json
+          cp event_leaderboard.json docs/event_leaderboard.json
           cp index.html docs/index.html
           cp styles.css docs/styles.css
           cp app.js docs/app.js

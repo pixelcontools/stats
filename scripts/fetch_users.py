@@ -1,7 +1,7 @@
 """
 Fetch user profiles from GeoPixels API and produce userdata_pixelcons.json for the stats site.
 
-Scans user IDs 1–20000, adds current PIXELCONS members, and refreshes
+Scans user IDs 1–25000, adds current PIXELCONS members, and refreshes
 previously tracked members even after they leave the guild.
 
 Usage:
@@ -20,9 +20,10 @@ import time
 import concurrent.futures
 from typing import Optional, Dict
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
+from event_data import EVENT_PATH, write_leaderboard
 
 API_URL = "https://geopixels.net/GetUserProfile"
-TOTAL_USERS = 20000
+TOTAL_USERS = 25000
 BATCH_SIZE = 50  # Concurrent requests per batch
 PAUSE_SECONDS = 6  # Pause between batches to be API-courteous
 
@@ -102,12 +103,14 @@ def main():
     previous_count = len(roster)
     merge_profiles(roster, all_users)
     write_roster(roster)
+    events = write_leaderboard(all_users, TOTAL_USERS)
 
     total_time = time.time() - start_time
     print("-" * 60)
     print(f"Total users fetched: {len(all_users)}")
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
+    print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
     print(f"Total time: {total_time:.1f}s ({total_time / 60:.1f} minutes)")
 
 

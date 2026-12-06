@@ -22,10 +22,10 @@ Follow every step in order. Do not skip steps.
 
 `update_data.py` expects raw API profiles as input. It reads the existing compact `userdata_pixelcons.json` separately to preserve the tracked roster.
 
-**Option A — Full API fetch (default, ~26 minutes):**
-Inform the user before starting that this will take about 26 minutes.
+**Option A — Full API fetch (default, ~33 minutes, 25k IDs):**
+Inform the user before starting that this will take about 33 minutes.
 
-Always pass `--save-raw` unless the user explicitly says not to. This saves the full API dump to `scripts/users.json` (gitignored) so future reprocessing can skip the 26-minute fetch.
+Always pass `--save-raw` unless the user explicitly says not to. This saves the full API dump to `scripts/users.json` (gitignored) so future reprocessing can skip the full fetch.
 
 ```powershell
 $repoRoot = git rev-parse --show-toplevel

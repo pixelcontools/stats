@@ -770,3 +770,19 @@ input[type="checkbox"] {
     from { transform: translateY(0);    opacity: 1; }
     to   { transform: translateY(16px); opacity: 0; }
 }
+
+/* ── Events tab ─────────────────────────────────────────── */
+.event-meta {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin: -4px 0 14px;
+}
+.event-member-row td {
+    background: var(--accent-dim);
+}
+.event-member-badge {
+    font-size: 0.8em;
+}
+.event-no-guild {
+    color: var(--text-dim);
+}
