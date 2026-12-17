@@ -18,39 +18,16 @@ import requests
 import json
 import time
 import concurrent.futures
-from typing import Optional, Dict
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 from event_data import EVENT_PATH, write_leaderboard
+from fetch_events import fetch_user
 
-API_URL = "https://geopixels.net/GetUserProfile"
 TOTAL_USERS = 25000
 BATCH_SIZE = 50  # Concurrent requests per batch
 PAUSE_SECONDS = 6  # Pause between batches to be API-courteous
 
 session = requests.Session()
 session.headers.update({"Content-Type": "application/json"})
-
-
-def fetch_user(user_id: int, retries: int = 2) -> Optional[Dict]:
-    """Fetch a single user profile from the API.
-
-    Retries on transient failures (timeouts, connection resets) so a brief
-    hiccup during a long run doesn't silently drop a real member from the
-    output — a single bad batch previously caused confirmed PIXELCONS
-    members to disappear from the compact file entirely.
-    """
-    for attempt in range(retries + 1):
-        try:
-            response = session.post(API_URL, json={"targetId": user_id}, timeout=10)
-            response.raise_for_status()
-            profile = response.json()
-            if isinstance(profile, dict) and profile.get("id") == user_id:
-                return profile
-            return None
-        except Exception:
-            if attempt < retries:
-                time.sleep(1)
-    return None
 
 
 def main():
@@ -63,6 +40,7 @@ def main():
     args = parser.parse_args()
 
     all_users = []
+    failed = []
     start_time = time.time()
 
     print(f"Fetching {TOTAL_USERS} user profiles...")
@@ -74,21 +52,38 @@ def main():
         user_ids = list(range(batch_start, batch_end + 1))
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=BATCH_SIZE) as executor:
-            results = list(executor.map(fetch_user, user_ids))
+            results = list(executor.map(lambda uid: fetch_user(session, uid), user_ids))
 
-        for result in results:
-            if result:
+        for user_id, result in zip(user_ids, results):
+            if result == "FAILED":
+                failed.append(user_id)
+            elif result:
                 all_users.append(result)
 
         elapsed = time.time() - start_time
         progress = batch_end / TOTAL_USERS * 100
         print(
             f"Progress: {batch_end:5d}/{TOTAL_USERS} ({progress:5.1f}%) | "
-            f"Valid: {len(all_users):5d} | Elapsed: {elapsed:.0f}s"
+            f"Valid: {len(all_users):5d} | Failed: {len(failed)} | Elapsed: {elapsed:.0f}s",
+            flush=True,
         )
 
         if batch_end < TOTAL_USERS:
             time.sleep(PAUSE_SECONDS)
+
+    # Slower second pass so a bad batch doesn't silently drop real players.
+    if failed:
+        print(f"Retrying {len(failed)} failed IDs...", flush=True)
+        still_failed = []
+        for user_id in failed:
+            result = fetch_user(session, user_id, retries=3)
+            if result == "FAILED":
+                still_failed.append(user_id)
+            elif result:
+                all_users.append(result)
+            time.sleep(0.2)
+        failed = still_failed
+        all_users.sort(key=lambda user: user["id"])
 
     # Optionally save the full raw dump before filtering
     if args.save_raw:
@@ -111,6 +106,8 @@ def main():
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
     print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
+    if failed:
+        print(f"WARNING: {len(failed)} IDs failed after retries: {failed[:50]}")
     print(f"Total time: {total_time:.1f}s ({total_time / 60:.1f} minutes)")
 
 
