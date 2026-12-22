@@ -23,7 +23,7 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 
 ### 👥 Users
 - Every GeoPixels player with level, XP, join date and public socials, with fuzzy name search
-- Sort by XP, level, join date or ID in either direction, filter by ranges of each, 100 players per page
+- Sort by XP, level, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page
 - Built by `scripts/global_data.py` on every full scan
 
 ### 🎉 Events

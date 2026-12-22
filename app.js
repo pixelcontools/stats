@@ -992,7 +992,10 @@ function setupUserDirectory() {
         if (directoryUsers.length) filterUsers();
     });
     document.getElementById('userFilterClear').addEventListener('click', () => {
-        document.querySelectorAll('#userFilters input').forEach(input => { input.value = ''; });
+        document.querySelectorAll('#userFilters input').forEach(input => {
+            if (input.type === 'checkbox') input.checked = false;
+            else input.value = '';
+        });
         filterUsers();
     });
     document.getElementById('userPager').addEventListener('click', event => {
@@ -1055,7 +1058,14 @@ function parseAmount(text) {
     return match ? Math.round(match[1] * { '': 1, k: 1e3, m: 1e6 }[match[2]]) : NaN;
 }
 
-// Reads the filter boxes into [{ key, min, max }], skipping empty or invalid limits
+// X and Reddit count only when the text is a usable handle, not a note like "No edits!"
+const SOCIAL_FILTERS = {
+    hasDiscord: user => Boolean(user.discord),
+    hasX: user => xUrl(user.x) !== null,
+    hasReddit: user => redditUrl(user.reddit) !== null
+};
+
+// Reads the filter controls into a list of tests, skipping empty or invalid limits
 function activeUserFilters() {
     const read = id => {
         const input = document.getElementById(id);
@@ -1064,16 +1074,17 @@ function activeUserFilters() {
         input.setAttribute('aria-invalid', String(invalid));
         return invalid ? '' : value;
     };
-    return ['xp', 'level', 'joined', 'id']
+    const ranges = ['xp', 'level', 'joined', 'id']
         .map(key => ({ key, min: read(`${key}Min`), max: read(`${key}Max`) }))
-        .filter(({ min, max }) => min !== '' || max !== '');
-}
-
-function passesFilters(user, filters) {
-    return filters.every(({ key, min, max }) => {
-        const value = user[key];
-        return value !== '' && (min === '' || value >= min) && (max === '' || value <= max);
-    });
+        .filter(({ min, max }) => min !== '' || max !== '')
+        .map(({ key, min, max }) => user => {
+            const value = user[key];
+            return value !== '' && (min === '' || value >= min) && (max === '' || value <= max);
+        });
+    const socials = Object.keys(SOCIAL_FILTERS)
+        .filter(id => document.getElementById(id).checked)
+        .map(id => SOCIAL_FILTERS[id]);
+    return [...ranges, ...socials];
 }
 
 // Returns a sorted copy. The sort is stable and the directory is in XP order,
@@ -1095,7 +1106,7 @@ function filterUsers() {
     const sort = document.getElementById('userSort').value;
     const filters = activeUserFilters();
     const candidates = filters.length
-        ? directoryUsers.filter(user => passesFilters(user, filters))
+        ? directoryUsers.filter(user => filters.every(passes => passes(user)))
         : directoryUsers;
     document.getElementById('userFilterCount').textContent = filters.length ? ` (${filters.length} on)` : '';
     const query = normalizeName(document.getElementById('userSearch').value);
