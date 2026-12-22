@@ -87,7 +87,8 @@ async function loadData() {
 function processData() {
     processedData.users = fullUserData.map(user => {
         // Map short keys: i=id, n=name, l=level, c=colors
-        const colors = user.c ? user.c.split(',').map(c => c.trim()).filter(c => c) : [];
+        // (Set: a few profiles list the same color twice)
+        const colors = user.c ? [...new Set(user.c.split(',').map(c => c.trim()).filter(c => c))] : [];
         return {
             id: user.i,
             name: user.n,
@@ -120,6 +121,7 @@ function initializeApp() {
     initTopPartners();
     initRankings();
     loadEventLeaderboard();
+    loadColorLeaderboard();
 }
 
 // Tab switching with hash routing
@@ -730,10 +732,44 @@ function showTopPartners(userId) {
 
 // RANKINGS TAB
 function initRankings() {
+    setupColorScopeToggle();
     renderMostColorsRanking();
     renderMostSharedRanking();
     renderMostUniqueRanking();
     renderLevelRanking();
+}
+
+// Switch "Most Colors Owned" between tracked members and all players
+function setupColorScopeToggle() {
+    const membersBtn = document.getElementById('colorsMembersBtn');
+    const allBtn = document.getElementById('colorsAllBtn');
+    const show = all => {
+        membersBtn.classList.toggle('active', !all);
+        allBtn.classList.toggle('active', all);
+        membersBtn.setAttribute('aria-pressed', String(!all));
+        allBtn.setAttribute('aria-pressed', String(all));
+        document.getElementById('mostColorsTable').classList.toggle('hidden', all);
+        document.getElementById('allColorsView').classList.toggle('hidden', !all);
+    };
+    membersBtn.addEventListener('click', () => show(false));
+    allBtn.addEventListener('click', () => show(true));
+}
+
+async function loadColorLeaderboard() {
+    const meta = document.getElementById('allColorsMeta');
+    try {
+        const response = await fetch('color_leaderboard.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const entries = data.entries || [];
+        const parts = [`Top ${entries.length} of ${data.profilesFound.toLocaleString()} players by colors owned`];
+        if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
+        meta.textContent = parts.join(' · ');
+        document.querySelector('#allColorsTable tbody').innerHTML = renderPlayerRows(entries, 'c');
+    } catch (error) {
+        console.error('Error loading color leaderboard:', error);
+        meta.textContent = 'Color data for all players is not available yet.';
+    }
 }
 
 function renderMostColorsRanking() {
@@ -882,15 +918,22 @@ function renderEventLeaderboard(data) {
 
     const parts = [`Top ${entries.length} players by event pixels`];
     if (data.participants) parts.push(`${data.participants.toLocaleString()} players with event pixels`);
-    if (data.lastUpdated) {
-        const d = new Date(data.lastUpdated);
-        parts.push('as of ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-            + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }));
-    }
+    if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
     meta.textContent = parts.join(' · ');
+    tbody.innerHTML = renderPlayerRows(entries, 'p');
+}
 
+// ALL-PLAYER LEADERBOARDS (events, colors)
+function formatAsOf(timestamp) {
+    const d = new Date(timestamp);
+    return 'as of ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+        + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Rows for compact {i, n, g, l, <scoreKey>} entries; tracked members are highlighted and clickable
+function renderPlayerRows(entries, scoreKey) {
     const memberIds = new Set(processedData.users.map(u => u.id));
-    tbody.innerHTML = entries.map((entry, index) => {
+    return entries.map((entry, index) => {
         const label = `${escapeHtml(entry.n)}#${entry.i}`;
         const isMember = memberIds.has(entry.i);
         const userCell = isMember
@@ -902,7 +945,7 @@ function renderEventLeaderboard(data) {
                 <td>${userCell}</td>
                 <td>${escapeHtml(entry.g) || '<span class="event-no-guild">—</span>'}</td>
                 <td>${entry.l ?? ''}</td>
-                <td>${Number(entry.p).toLocaleString()}</td>
+                <td>${Number(entry[scoreKey]).toLocaleString()}</td>
             </tr>
         `;
     }).join('');

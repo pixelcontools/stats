@@ -14,7 +14,7 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - View who shares the least colors (most different collections)
 
 ### 🏆 Rankings
-- **Most Colors Owned**: Top users by total color count
+- **Most Colors Owned**: Top PIXELCONS by total color count, or the top 100 of all players
 - **Most Shared Colors**: Users with the highest cumulative shared colors
 - **Most Unique Colors**: Users with the most colors owned by no one else
 

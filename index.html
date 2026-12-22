@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=5">
+    <link rel="stylesheet" href="styles.css?v=6">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -82,7 +82,26 @@
             <div id="rankings" class="tab-content">
                 <div class="ranking-section">
                     <h2>Most Colors Owned</h2>
-                    <table id="mostColorsTable">
+                    <div class="view-toggle">
+                        <button id="colorsMembersBtn" class="toggle-btn active" aria-pressed="true">PIXELCONS</button>
+                        <button id="colorsAllBtn" class="toggle-btn" aria-pressed="false">All players</button>
+                    </div>
+                    <div id="allColorsView" class="view hidden">
+                        <p id="allColorsMeta" class="event-meta">Loading color data…</p>
+                        <table id="allColorsTable">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>User</th>
+                                    <th>Guild</th>
+                                    <th>Level</th>
+                                    <th>Colors Owned</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <table id="mostColorsTable" class="view">
                         <thead>
                             <tr>
                                 <th>Rank</th>
@@ -168,6 +187,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=5"></script>
+    <script src="app.js?v=6"></script>
 </body>
 </html>

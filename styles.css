@@ -202,7 +202,7 @@ main {
 
 /* === VIEWS === */
 .view { margin-top: 0; }
-.view.hidden { display: none; }
+.view.hidden, table.hidden { display: none; }
 
 .chart-sort-controls { margin-bottom: 12px; }
 
@@ -785,4 +785,11 @@ input[type="checkbox"] {
 }
 .event-no-guild {
     color: var(--text-dim);
+}
+
+/* Phones: keep the color count on screen by dropping Guild and Level */
+@media (max-width: 600px) {
+    #allColorsTable th:nth-child(3), #allColorsTable td:nth-child(3),
+    #allColorsTable th:nth-child(4), #allColorsTable td:nth-child(4) { display: none; }
+    #allColorsTable td:nth-child(2) { overflow-wrap: anywhere; }
 }

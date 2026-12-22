@@ -15,6 +15,7 @@ Then run this script (defaults to scripts/users.json):
 import json
 import sys
 import os
+from color_data import COLOR_PATH, dump_time, write_color_leaderboard
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 
 
@@ -41,10 +42,12 @@ def main():
     previous_count = len(roster)
     merge_profiles(roster, users)
     write_roster(roster)
+    write_color_leaderboard(users, dump_time(input_path))
 
     print(f"Total users in source: {len(users)}")
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
+    print(f"Wrote {COLOR_PATH}")
 
 
 if __name__ == "__main__":

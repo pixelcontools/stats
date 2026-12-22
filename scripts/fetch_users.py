@@ -19,6 +19,7 @@ import json
 import time
 import concurrent.futures
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
+from color_data import COLOR_PATH, write_color_leaderboard
 from event_data import EVENT_PATH, write_leaderboard
 from fetch_events import fetch_user
 
@@ -99,6 +100,7 @@ def main():
     merge_profiles(roster, all_users)
     write_roster(roster)
     events = write_leaderboard(all_users, TOTAL_USERS)
+    colors = write_color_leaderboard(all_users)
 
     total_time = time.time() - start_time
     print("-" * 60)
@@ -106,6 +108,7 @@ def main():
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
     print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
+    print(f"Wrote {COLOR_PATH} ({len(colors['entries'])} entries)")
     if failed:
         print(f"WARNING: {len(failed)} IDs failed after retries: {failed[:50]}")
     print(f"Total time: {total_time:.1f}s ({total_time / 60:.1f} minutes)")
