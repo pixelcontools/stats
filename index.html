@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=7">
+    <link rel="stylesheet" href="styles.css?v=8">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -181,7 +181,18 @@
             <div id="users" class="tab-content">
                 <div class="ranking-section">
                     <h2>All Users</h2>
-                    <input type="search" id="userSearch" class="user-search" placeholder="Search usernames…" aria-label="Search usernames" autocomplete="off" spellcheck="false">
+                    <div class="user-controls">
+                        <input type="search" id="userSearch" class="user-search" placeholder="Search usernames…" aria-label="Search usernames" autocomplete="off" spellcheck="false">
+                        <select id="userSort" class="user-sort" aria-label="Sort users">
+                            <option value="match" hidden disabled>Best match</option>
+                            <option value="xp-desc" selected>XP: high to low</option>
+                            <option value="xp-asc">XP: low to high</option>
+                            <option value="level-desc">Level: high to low</option>
+                            <option value="level-asc">Level: low to high</option>
+                            <option value="playtime-desc">Playtime: longest first</option>
+                            <option value="playtime-asc">Playtime: shortest first</option>
+                        </select>
+                    </div>
                     <p id="userMeta" class="event-meta" aria-live="polite">Loading users…</p>
                     <table id="userTable">
                         <thead>
@@ -197,7 +208,13 @@
                         </thead>
                         <tbody></tbody>
                     </table>
-                    <button id="userMoreBtn" class="toggle-btn user-more" hidden>Show 100 more</button>
+                    <nav id="userPager" class="user-pager" aria-label="User pages" hidden>
+                        <button type="button" class="toggle-btn" data-page="first">First</button>
+                        <button type="button" class="toggle-btn" data-page="prev">Previous</button>
+                        <label>Page <input type="number" id="userPage" min="1" value="1" inputmode="numeric"> of <span id="userPageCount">1</span></label>
+                        <button type="button" class="toggle-btn" data-page="next">Next</button>
+                        <button type="button" class="toggle-btn" data-page="last">Last</button>
+                    </nav>
                 </div>
             </div>
 
@@ -231,6 +248,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
 </body>
 </html>

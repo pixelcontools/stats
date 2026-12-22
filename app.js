@@ -951,8 +951,9 @@ const GEOPIXELS_TRACKING_START = '2025-09-27'; // earlier join dates were not re
 let userDirectory = null; // promise while loading or loaded, so the file is fetched once
 let directoryUsers = [];
 let matchedUsers = [];
-let shownUsers = 0;
+let userPage = 1;
 let directoryAsOf = '';
+let userSortPicked = false; // until a sort is picked, searches show the best match first
 
 // The directory is large, so it loads the first time the tab is opened
 function openUserDirectory() {
@@ -980,9 +981,22 @@ async function loadUserDirectory() {
 
 function setupUserDirectory() {
     document.getElementById('userSearch').addEventListener('input', () => {
+        updateSortOptions();
         if (directoryUsers.length) filterUsers();
     });
-    document.getElementById('userMoreBtn').addEventListener('click', showMoreUsers);
+    document.getElementById('userSort').addEventListener('change', event => {
+        userSortPicked = event.target.value !== 'match';
+        if (directoryUsers.length) filterUsers();
+    });
+    document.getElementById('userPager').addEventListener('click', event => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        const target = { first: 1, prev: userPage - 1, next: userPage + 1, last: userPageCount() };
+        goToUserPage(target[button.dataset.page]);
+    });
+    document.getElementById('userPage').addEventListener('change', event => {
+        goToUserPage(parseInt(event.target.value, 10) || userPage);
+    });
     document.querySelector('#userTable tbody').addEventListener('click', event => {
         const button = event.target.closest('.copy-discord');
         if (button) copyToClipboard(button.dataset.discord, `Copied ${button.dataset.discord}`);
@@ -1010,34 +1024,83 @@ function fuzzyScore(name, query) {
     return best === null ? null : 3 + best;
 }
 
+// "Best match" only makes sense while searching
+function updateSortOptions() {
+    const select = document.getElementById('userSort');
+    const searching = normalizeName(document.getElementById('userSearch').value) !== '';
+    const bestMatch = select.querySelector('option[value="match"]');
+    bestMatch.hidden = bestMatch.disabled = !searching;
+    if (searching && !userSortPicked) select.value = 'match';
+    if (!searching && select.value === 'match') select.value = 'xp-desc';
+}
+
+// Returns a sorted copy. The sort is stable and the directory is in XP order,
+// so ties stay highest XP first.
+function sortUsers(users, sort) {
+    const [key, direction] = sort.split('-');
+    const sign = direction === 'asc' ? 1 : -1;
+    if (key !== 'playtime') return [...users].sort((a, b) => sign * (a[key] - b[key]));
+    // An earlier join date is a longer playtime; unknown dates go last either way
+    const day = user => {
+        const date = (user.joined || '').slice(0, 10);
+        return date && date < GEOPIXELS_TRACKING_START ? GEOPIXELS_TRACKING_START : date;
+    };
+    return users
+        .map(user => ({ user, day: day(user) }))
+        .sort((a, b) => {
+            if (!a.day || !b.day) return (a.day ? 0 : 1) - (b.day ? 0 : 1);
+            return a.day === b.day ? 0 : sign * (a.day < b.day ? 1 : -1);
+        })
+        .map(entry => entry.user);
+}
+
 function filterUsers() {
+    const sort = document.getElementById('userSort').value;
     const query = normalizeName(document.getElementById('userSearch').value);
     if (query) {
-        // The sort is stable, so equal matches stay in XP order
-        matchedUsers = directoryUsers
+        const matches = directoryUsers
             .map(user => ({ user, score: fuzzyScore(user.searchName, query) }))
-            .filter(match => match.score !== null)
-            .sort((a, b) => a.score - b.score)
-            .map(match => match.user);
+            .filter(match => match.score !== null);
+        // The sort is stable, so equal matches stay in XP order
+        if (sort === 'match') matches.sort((a, b) => a.score - b.score);
+        matchedUsers = matches.map(match => match.user);
     } else {
         matchedUsers = directoryUsers;
     }
+    if (sort !== 'match') matchedUsers = sortUsers(matchedUsers, sort);
     const total = directoryUsers.length.toLocaleString();
     document.getElementById('userMeta').textContent = query
         ? `${matchedUsers.length.toLocaleString()} of ${total} users match · ${directoryAsOf}`
-        : `${total} users by XP · ${directoryAsOf}`;
-    shownUsers = 0;
-    document.querySelector('#userTable tbody').innerHTML = '';
-    showMoreUsers();
+        : `${total} users · ${directoryAsOf}`;
+    showUserPage(1);
 }
 
-function showMoreUsers() {
-    const next = matchedUsers.slice(shownUsers, shownUsers + USER_PAGE_SIZE);
+function userPageCount() {
+    return Math.max(1, Math.ceil(matchedUsers.length / USER_PAGE_SIZE));
+}
+
+function goToUserPage(page) {
+    showUserPage(page);
+    document.querySelector('#users .ranking-section').scrollIntoView({ block: 'start' });
+}
+
+function showUserPage(page) {
+    const pages = userPageCount();
+    userPage = Math.min(Math.max(1, page), pages);
+    const start = (userPage - 1) * USER_PAGE_SIZE;
+    const rows = matchedUsers.slice(start, start + USER_PAGE_SIZE);
     const memberIds = new Set(processedData.users.map(u => u.id));
-    document.querySelector('#userTable tbody')
-        .insertAdjacentHTML('beforeend', next.map(user => renderUserRow(user, memberIds)).join(''));
-    shownUsers += next.length;
-    document.getElementById('userMoreBtn').hidden = shownUsers >= matchedUsers.length;
+    document.querySelector('#userTable tbody').innerHTML =
+        rows.map(user => renderUserRow(user, memberIds)).join('');
+
+    const pager = document.getElementById('userPager');
+    pager.hidden = pages === 1;
+    const input = document.getElementById('userPage');
+    input.max = pages;
+    input.value = userPage;
+    document.getElementById('userPageCount').textContent = pages.toLocaleString();
+    pager.querySelectorAll('[data-page="first"], [data-page="prev"]').forEach(b => { b.disabled = userPage === 1; });
+    pager.querySelectorAll('[data-page="next"], [data-page="last"]').forEach(b => { b.disabled = userPage === pages; });
 }
 
 function renderUserRow(user, memberIds) {

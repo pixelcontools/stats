@@ -796,14 +796,28 @@ input[type="checkbox"] {
     width: 100%;
     max-width: 420px;
     padding: 10px 14px;
-    margin-bottom: 14px;
     background: var(--bg-panel);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     font: inherit;
 }
-.user-search:focus {
+.user-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.user-sort {
+    padding: 10px 14px;
+    background: var(--bg-panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font: inherit;
+    cursor: pointer;
+}
+.user-search:focus, .user-sort:focus {
     outline: none;
     border-color: var(--accent);
 }
@@ -827,7 +841,27 @@ input[type="checkbox"] {
     cursor: pointer;
     overflow-wrap: anywhere;
 }
-.user-more { margin-top: 16px; }
+.user-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+    color: var(--text-muted);
+}
+.user-pager[hidden] { display: none; }
+.user-pager button:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+.user-pager input {
+    width: 4.5em;
+    padding: 6px 8px;
+    background: var(--bg-panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    text-align: center;
+}
 
 /* Phones */
 @media (max-width: 700px) {
@@ -835,6 +869,9 @@ input[type="checkbox"] {
     .global-table th:nth-child(3), .global-table td:nth-child(3),
     .global-table th:nth-child(4), .global-table td:nth-child(4) { display: none; }
     .global-table td:nth-child(2) { overflow-wrap: anywhere; }
+
+    /* Page number on its own line above the buttons */
+    .user-pager label { order: -1; flex-basis: 100%; text-align: center; }
 
     /* Each user becomes a card */
     #userTable, #userTable tbody { display: block; }
