@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=6">
+    <link rel="stylesheet" href="styles.css?v=7">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -19,6 +19,8 @@
             <button class="tab-btn" data-tab="top500">Top 500</button>
             <button class="tab-btn" data-tab="partners">My Top Partners</button>
             <button class="tab-btn" data-tab="rankings">Rankings</button>
+            <button class="tab-btn" data-tab="global">Global</button>
+            <button class="tab-btn" data-tab="users">Users</button>
             <button class="tab-btn" data-tab="events">Events</button>
         </nav>
 
@@ -82,26 +84,7 @@
             <div id="rankings" class="tab-content">
                 <div class="ranking-section">
                     <h2>Most Colors Owned</h2>
-                    <div class="view-toggle">
-                        <button id="colorsMembersBtn" class="toggle-btn active" aria-pressed="true">PIXELCONS</button>
-                        <button id="colorsAllBtn" class="toggle-btn" aria-pressed="false">All players</button>
-                    </div>
-                    <div id="allColorsView" class="view hidden">
-                        <p id="allColorsMeta" class="event-meta">Loading color data…</p>
-                        <table id="allColorsTable">
-                            <thead>
-                                <tr>
-                                    <th>Rank</th>
-                                    <th>User</th>
-                                    <th>Guild</th>
-                                    <th>Level</th>
-                                    <th>Colors Owned</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                    <table id="mostColorsTable" class="view">
+                    <table id="mostColorsTable">
                         <thead>
                             <tr>
                                 <th>Rank</th>
@@ -157,6 +140,67 @@
                 </div>
             </div>
 
+            <!-- Global Tab (all players) -->
+            <div id="global" class="tab-content">
+                <div class="ranking-section">
+                    <h2>Most Colors Owned</h2>
+                    <p id="globalColorsMeta" class="event-meta">Loading global data…</p>
+                    <table id="globalColorsTable" class="global-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>User</th>
+                                <th>Guild</th>
+                                <th>Level</th>
+                                <th>Colors Owned</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <div class="ranking-section">
+                    <h2>Most XP</h2>
+                    <p id="globalXpMeta" class="event-meta">Loading global data…</p>
+                    <table id="globalXpTable" class="global-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>User</th>
+                                <th>Guild</th>
+                                <th>Level</th>
+                                <th>Total XP</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Users Tab (all players) -->
+            <div id="users" class="tab-content">
+                <div class="ranking-section">
+                    <h2>All Users</h2>
+                    <input type="search" id="userSearch" class="user-search" placeholder="Search usernames…" aria-label="Search usernames" autocomplete="off" spellcheck="false">
+                    <p id="userMeta" class="event-meta" aria-live="polite">Loading users…</p>
+                    <table id="userTable">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Level</th>
+                                <th>XP</th>
+                                <th>Playing For</th>
+                                <th>Discord</th>
+                                <th>X / Twitter</th>
+                                <th>Reddit</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                    <button id="userMoreBtn" class="toggle-btn user-more" hidden>Show 100 more</button>
+                </div>
+            </div>
+
             <!-- Events Tab -->
             <div id="events" class="tab-content">
                 <div class="ranking-section">
@@ -187,6 +231,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=6"></script>
+    <script src="app.js?v=7"></script>
 </body>
 </html>

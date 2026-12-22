@@ -117,25 +117,29 @@ function processData() {
 function initializeApp() {
     setupTabSwitching();
     setupUserModal();
+    setupUserDirectory();
     initTop500();
     initTopPartners();
     initRankings();
     loadEventLeaderboard();
-    loadColorLeaderboard();
+    loadGlobalLeaderboards();
 }
 
 // Tab switching with hash routing
-const VALID_TABS = ['top500', 'partners', 'rankings', 'events'];
+const VALID_TABS = ['top500', 'partners', 'rankings', 'global', 'users', 'events'];
 const DEFAULT_TAB = 'rankings';
 
 function activateTab(tabId) {
     if (!VALID_TABS.includes(tabId)) tabId = DEFAULT_TAB;
     document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.tab === tabId);
+        // The tab bar scrolls sideways on phones
+        if (b.dataset.tab === tabId) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
     document.querySelectorAll('.tab-content').forEach(c => {
         c.classList.toggle('active', c.id === tabId);
     });
+    if (tabId === 'users') openUserDirectory();
 }
 
 function setupTabSwitching() {
@@ -732,44 +736,10 @@ function showTopPartners(userId) {
 
 // RANKINGS TAB
 function initRankings() {
-    setupColorScopeToggle();
     renderMostColorsRanking();
     renderMostSharedRanking();
     renderMostUniqueRanking();
     renderLevelRanking();
-}
-
-// Switch "Most Colors Owned" between tracked members and all players
-function setupColorScopeToggle() {
-    const membersBtn = document.getElementById('colorsMembersBtn');
-    const allBtn = document.getElementById('colorsAllBtn');
-    const show = all => {
-        membersBtn.classList.toggle('active', !all);
-        allBtn.classList.toggle('active', all);
-        membersBtn.setAttribute('aria-pressed', String(!all));
-        allBtn.setAttribute('aria-pressed', String(all));
-        document.getElementById('mostColorsTable').classList.toggle('hidden', all);
-        document.getElementById('allColorsView').classList.toggle('hidden', !all);
-    };
-    membersBtn.addEventListener('click', () => show(false));
-    allBtn.addEventListener('click', () => show(true));
-}
-
-async function loadColorLeaderboard() {
-    const meta = document.getElementById('allColorsMeta');
-    try {
-        const response = await fetch('color_leaderboard.json', { cache: 'no-cache' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        const entries = data.entries || [];
-        const parts = [`Top ${entries.length} of ${data.profilesFound.toLocaleString()} players by colors owned`];
-        if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
-        meta.textContent = parts.join(' · ');
-        document.querySelector('#allColorsTable tbody').innerHTML = renderPlayerRows(entries, 'c');
-    } catch (error) {
-        console.error('Error loading color leaderboard:', error);
-        meta.textContent = 'Color data for all players is not available yet.';
-    }
 }
 
 function renderMostColorsRanking() {
@@ -923,32 +893,212 @@ function renderEventLeaderboard(data) {
     tbody.innerHTML = renderPlayerRows(entries, 'p');
 }
 
-// ALL-PLAYER LEADERBOARDS (events, colors)
+// ALL-PLAYER LEADERBOARDS (events, global)
 function formatAsOf(timestamp) {
     const d = new Date(timestamp);
     return 'as of ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
         + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
+// Name#ID; tracked members get a badge and open the profile popup
+function playerLabel(id, name, memberIds) {
+    const label = `${escapeHtml(name)}#${id}`;
+    return memberIds.has(id)
+        ? `<span class="user-name" data-user-id="${id}">${label}</span> <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
+        : label;
+}
+
 // Rows for compact {i, n, g, l, <scoreKey>} entries; tracked members are highlighted and clickable
 function renderPlayerRows(entries, scoreKey) {
     const memberIds = new Set(processedData.users.map(u => u.id));
     return entries.map((entry, index) => {
-        const label = `${escapeHtml(entry.n)}#${entry.i}`;
         const isMember = memberIds.has(entry.i);
-        const userCell = isMember
-            ? `<span class="user-name" data-user-id="${entry.i}">${label}</span> <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
-            : label;
         return `
             <tr${isMember ? ' class="event-member-row"' : ''}>
                 <td>${index + 1}</td>
-                <td>${userCell}</td>
+                <td>${playerLabel(entry.i, entry.n, memberIds)}</td>
                 <td>${escapeHtml(entry.g) || '<span class="event-no-guild">—</span>'}</td>
                 <td>${entry.l ?? ''}</td>
                 <td>${Number(entry[scoreKey]).toLocaleString()}</td>
             </tr>
         `;
     }).join('');
+}
+
+// GLOBAL TAB
+async function loadGlobalLeaderboards() {
+    const colorsMeta = document.getElementById('globalColorsMeta');
+    const xpMeta = document.getElementById('globalXpMeta');
+    try {
+        const response = await fetch('global_leaderboard.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const describe = (entries, what) =>
+            `Top ${entries.length} of ${data.profilesFound.toLocaleString()} players by ${what} · ${formatAsOf(data.lastUpdated)}`;
+        colorsMeta.textContent = describe(data.colors, 'colors owned');
+        xpMeta.textContent = describe(data.xp, 'total XP');
+        document.querySelector('#globalColorsTable tbody').innerHTML = renderPlayerRows(data.colors, 'c');
+        document.querySelector('#globalXpTable tbody').innerHTML = renderPlayerRows(data.xp, 'e');
+    } catch (error) {
+        console.error('Error loading global leaderboards:', error);
+        colorsMeta.textContent = xpMeta.textContent = 'Global data is not available right now.';
+    }
+}
+
+// USERS TAB
+const USER_PAGE_SIZE = 100;
+const GEOPIXELS_TRACKING_START = '2025-09-27'; // earlier join dates were not recorded
+let userDirectory = null; // promise while loading or loaded, so the file is fetched once
+let directoryUsers = [];
+let matchedUsers = [];
+let shownUsers = 0;
+let directoryAsOf = '';
+
+// The directory is large, so it loads the first time the tab is opened
+function openUserDirectory() {
+    if (!userDirectory) userDirectory = loadUserDirectory();
+}
+
+async function loadUserDirectory() {
+    try {
+        const response = await fetch('user_directory.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        directoryUsers = data.users.map(row => {
+            const user = Object.fromEntries(data.fields.map((field, i) => [field, row[i]]));
+            user.searchName = normalizeName(user.name);
+            return user;
+        });
+        directoryAsOf = formatAsOf(data.lastUpdated);
+        filterUsers();
+    } catch (error) {
+        console.error('Error loading user directory:', error);
+        document.getElementById('userMeta').textContent = 'User data is not available right now.';
+        userDirectory = null; // reopening the tab tries again
+    }
+}
+
+function setupUserDirectory() {
+    document.getElementById('userSearch').addEventListener('input', () => {
+        if (directoryUsers.length) filterUsers();
+    });
+    document.getElementById('userMoreBtn').addEventListener('click', showMoreUsers);
+    document.querySelector('#userTable tbody').addEventListener('click', event => {
+        const button = event.target.closest('.copy-discord');
+        if (button) copyToClipboard(button.dataset.discord, `Copied ${button.dataset.discord}`);
+    });
+}
+
+function normalizeName(text) {
+    return String(text ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+
+// Lower is better, null is no match: exact, prefix, substring, then letters in
+// order with gaps ("lpp" finds "lupophile"), tightest run first.
+function fuzzyScore(name, query) {
+    if (name === query) return 0;
+    const at = name.indexOf(query);
+    if (at === 0) return 1;
+    if (at > 0) return 2;
+    let best = null;
+    for (let start = name.indexOf(query[0]); start !== -1; start = name.indexOf(query[0], start + 1)) {
+        let pos = start;
+        for (let i = 1; i < query.length && pos !== -1; i++) pos = name.indexOf(query[i], pos + 1);
+        if (pos === -1) break; // later starts cannot match either
+        if (best === null || pos - start < best) best = pos - start;
+    }
+    return best === null ? null : 3 + best;
+}
+
+function filterUsers() {
+    const query = normalizeName(document.getElementById('userSearch').value);
+    if (query) {
+        // The sort is stable, so equal matches stay in XP order
+        matchedUsers = directoryUsers
+            .map(user => ({ user, score: fuzzyScore(user.searchName, query) }))
+            .filter(match => match.score !== null)
+            .sort((a, b) => a.score - b.score)
+            .map(match => match.user);
+    } else {
+        matchedUsers = directoryUsers;
+    }
+    const total = directoryUsers.length.toLocaleString();
+    document.getElementById('userMeta').textContent = query
+        ? `${matchedUsers.length.toLocaleString()} of ${total} users match · ${directoryAsOf}`
+        : `${total} users by XP · ${directoryAsOf}`;
+    shownUsers = 0;
+    document.querySelector('#userTable tbody').innerHTML = '';
+    showMoreUsers();
+}
+
+function showMoreUsers() {
+    const next = matchedUsers.slice(shownUsers, shownUsers + USER_PAGE_SIZE);
+    const memberIds = new Set(processedData.users.map(u => u.id));
+    document.querySelector('#userTable tbody')
+        .insertAdjacentHTML('beforeend', next.map(user => renderUserRow(user, memberIds)).join(''));
+    shownUsers += next.length;
+    document.getElementById('userMoreBtn').hidden = shownUsers >= matchedUsers.length;
+}
+
+function renderUserRow(user, memberIds) {
+    const none = '<span class="event-no-guild">—</span>';
+    const link = (value, url) => {
+        if (!value) return none;
+        return url
+            ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(value)}</a>`
+            : escapeHtml(value);
+    };
+    const discord = user.discord
+        ? `<button type="button" class="copy-discord" data-discord="${escapeHtml(user.discord)}" title="Copy Discord name">${escapeHtml(user.discord)}</button>`
+        : none;
+    const social = value => `class="social-cell${value ? '' : ' social-empty'}"`;
+    return `
+        <tr>
+            <td>${playerLabel(user.id, user.name, memberIds)}</td>
+            <td data-label="Level">${user.level}</td>
+            <td data-label="XP">${user.xp.toLocaleString()}</td>
+            <td data-label="Playing for">${playingFor(user.joined) || none}</td>
+            <td data-label="Discord" ${social(user.discord)}>${discord}</td>
+            <td data-label="X" ${social(user.x)}>${link(user.x, xUrl(user.x))}</td>
+            <td data-label="Reddit" ${social(user.reddit)}>${link(user.reddit, redditUrl(user.reddit))}</td>
+        </tr>
+    `;
+}
+
+// Same duration rules as the GeoPixels profile card
+function playingFor(joined) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(joined || '');
+    if (!match) return '';
+    const from = new Date(+match[1], +match[2] - 1, +match[3]);
+    const now = new Date();
+    let months = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth();
+    if (now.getDate() < from.getDate()) months--;
+    const early = match[0] <= GEOPIXELS_TRACKING_START;
+    let text;
+    if (months < 1) {
+        const days = Math.max(0, Math.floor((now - from) / 86400000));
+        text = `${days} day${days === 1 ? '' : 's'}`;
+    } else {
+        const years = Math.floor(months / 12);
+        text = [years && `${years} yr`, months % 12 && `${months % 12} mo`].filter(Boolean).join(', ');
+    }
+    const date = from.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return `<span title="${early ? `Since ${date} or earlier` : `Joined ${date}`}">${text}${early ? '+' : ''}</span>`;
+}
+
+// Socials are free text; only values that look like a real handle become links
+function xUrl(value) {
+    const handle = String(value || '').trim()
+        .replace(/^(https?:\/\/)?(www\.)?(x|twitter)\.com\//i, '').replace(/^@/, '');
+    return /^[A-Za-z0-9_]{1,15}$/.test(handle) ? `https://x.com/${handle}` : null;
+}
+
+function redditUrl(value) {
+    const path = String(value || '').trim()
+        .replace(/^(https?:\/\/)?(www\.)?reddit\.com/i, '').replace(/^\//, '');
+    const match = path.match(/^(r|u|user)\/([A-Za-z0-9_-]{2,30})\/?$/i) || path.match(/^()([A-Za-z0-9_-]{2,30})$/);
+    if (!match) return null;
+    return `https://www.reddit.com/${match[1].toLowerCase() === 'r' ? 'r' : 'user'}/${match[2]}`;
 }
 
 // Initialize when DOM is ready

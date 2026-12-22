@@ -14,9 +14,16 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - View who shares the least colors (most different collections)
 
 ### 🏆 Rankings
-- **Most Colors Owned**: Top PIXELCONS by total color count, or the top 100 of all players
+- **Most Colors Owned**: Top PIXELCONS by total color count
 - **Most Shared Colors**: Users with the highest cumulative shared colors
 - **Most Unique Colors**: Users with the most colors owned by no one else
+
+### 🌐 Global
+- Top 100 of all GeoPixels players by colors owned and by XP
+
+### 👥 Users
+- Every GeoPixels player with level, XP, time playing and public socials, with fuzzy name search
+- Built by `scripts/global_data.py` on every full scan
 
 ### 🎉 Events
 - **Event Leaderboard**: Top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted
