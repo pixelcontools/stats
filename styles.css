@@ -858,6 +858,7 @@ input[type="checkbox"] {
     color-scheme: dark;
 }
 #levelMin, #levelMax { width: 5em; }
+#idMin, #idMax { width: 6em; }
 .user-filters input:focus { outline: none; border-color: var(--accent); }
 .user-filters input[aria-invalid="true"] { border-color: #f87171; }
 .user-filter-note { margin-top: 10px; color: var(--text-muted); font-size: 0.8rem; }
@@ -869,11 +870,11 @@ input[type="checkbox"] {
     font-weight: 600;
 }
 #userTable td { overflow-wrap: anywhere; }
-#userTable td:nth-child(n+2):nth-child(-n+4) { white-space: nowrap; overflow-wrap: normal; }
-#userTable a, .copy-discord { color: var(--accent); }
+#userTable td:nth-child(n+2):nth-child(-n+5) { white-space: nowrap; overflow-wrap: normal; }
+#userTable a, .copy-cell { color: var(--accent); }
 #userTable a { text-decoration: none; }
-#userTable a:hover, .copy-discord:hover { text-decoration: underline; }
-.copy-discord {
+#userTable a:hover, .copy-cell:hover { text-decoration: underline; }
+.copy-cell {
     padding: 0;
     background: none;
     border: none;
@@ -915,7 +916,7 @@ input[type="checkbox"] {
     .user-pager label { order: -1; flex-basis: 100%; text-align: center; }
 
     .user-filters fieldset { flex-basis: 100%; }
-    .user-filters input, #levelMin, #levelMax { flex: 1; width: 0; }
+    .user-filters input, #levelMin, #levelMax, #idMin, #idMax { flex: 1; width: 0; }
     .joined-ago { display: inline; }
 
     /* Each user becomes a card */

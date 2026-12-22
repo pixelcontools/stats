@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=9">
+    <link rel="stylesheet" href="styles.css?v=10">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -191,6 +191,8 @@
                             <option value="level-asc">Level: low to high</option>
                             <option value="joined-asc">Join date: oldest first</option>
                             <option value="joined-desc">Join date: newest first</option>
+                            <option value="id-asc">ID: low to high</option>
+                            <option value="id-desc">ID: high to low</option>
                         </select>
                     </div>
                     <details id="userFilters" class="user-filters">
@@ -214,6 +216,12 @@
                                 <span>to</span>
                                 <input type="date" id="joinedMax" min="2025-09-27" aria-label="Joined on or before">
                             </fieldset>
+                            <fieldset>
+                                <legend>ID</legend>
+                                <input type="text" id="idMin" inputmode="numeric" placeholder="Min" aria-label="Minimum ID" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="idMax" inputmode="numeric" placeholder="Max" aria-label="Maximum ID" autocomplete="off">
+                            </fieldset>
                             <button type="button" id="userFilterClear" class="toggle-btn">Clear filters</button>
                         </div>
                         <p class="user-filter-note">GeoPixels began recording join dates on Sep 27, 2025, so anyone who joined before then shows that date with a "+". Join date filters leave out players with no recorded date.</p>
@@ -223,6 +231,7 @@
                         <thead>
                             <tr>
                                 <th>User</th>
+                                <th>ID</th>
                                 <th>Level</th>
                                 <th>XP</th>
                                 <th>Joined</th>
@@ -273,6 +282,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=9"></script>
+    <script src="app.js?v=10"></script>
 </body>
 </html>

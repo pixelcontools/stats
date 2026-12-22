@@ -901,8 +901,7 @@ function formatAsOf(timestamp) {
 }
 
 // Name#ID; tracked members get a badge and open the profile popup
-function playerLabel(id, name, memberIds) {
-    const label = `${escapeHtml(name)}#${id}`;
+function playerLabel(id, name, memberIds, label = `${escapeHtml(name)}#${id}`) {
     return memberIds.has(id)
         ? `<span class="user-name" data-user-id="${id}">${label}</span> <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
         : label;
@@ -1006,8 +1005,8 @@ function setupUserDirectory() {
         goToUserPage(parseInt(event.target.value, 10) || userPage);
     });
     document.querySelector('#userTable tbody').addEventListener('click', event => {
-        const button = event.target.closest('.copy-discord');
-        if (button) copyToClipboard(button.dataset.discord, `Copied ${button.dataset.discord}`);
+        const button = event.target.closest('.copy-cell');
+        if (button) copyToClipboard(button.dataset.copy, `Copied ${button.dataset.copy}`);
     });
 }
 
@@ -1065,7 +1064,7 @@ function activeUserFilters() {
         input.setAttribute('aria-invalid', String(invalid));
         return invalid ? '' : value;
     };
-    return ['xp', 'level', 'joined']
+    return ['xp', 'level', 'joined', 'id']
         .map(key => ({ key, min: read(`${key}Min`), max: read(`${key}Max`) }))
         .filter(({ min, max }) => min !== '' || max !== '');
 }
@@ -1154,17 +1153,19 @@ function renderUserRow(user, memberIds) {
             ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(value)}</a>`
             : escapeHtml(value);
     };
-    const discord = user.discord
-        ? `<button type="button" class="copy-discord" data-discord="${escapeHtml(user.discord)}" title="Copy Discord name">${escapeHtml(user.discord)}</button>`
+    const copyable = (value, title) => value
+        ? `<button type="button" class="copy-cell" data-copy="${escapeHtml(value)}" title="${title}">${escapeHtml(value)}</button>`
         : none;
+    const name = user.searchName ? escapeHtml(user.name) : '<span class="event-no-guild">(no name)</span>';
     const social = value => `class="social-cell${value ? '' : ' social-empty'}"`;
     return `
         <tr>
-            <td>${playerLabel(user.id, user.name, memberIds)}</td>
+            <td>${playerLabel(user.id, user.name, memberIds, name)}</td>
+            <td data-label="ID">${copyable(String(user.id), 'Copy user ID')}</td>
             <td data-label="Level">${user.level}</td>
             <td data-label="XP">${user.xp.toLocaleString()}</td>
             <td data-label="Joined">${joinedCell(user.joined) || none}</td>
-            <td data-label="Discord" ${social(user.discord)}>${discord}</td>
+            <td data-label="Discord" ${social(user.discord)}>${copyable(user.discord, 'Copy Discord name')}</td>
             <td data-label="X" ${social(user.x)}>${link(user.x, xUrl(user.x))}</td>
             <td data-label="Reddit" ${social(user.reddit)}>${link(user.reddit, redditUrl(user.reddit))}</td>
         </tr>
