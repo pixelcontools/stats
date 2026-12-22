@@ -968,6 +968,7 @@ async function loadUserDirectory() {
         directoryUsers = data.users.map(row => {
             const user = Object.fromEntries(data.fields.map((field, i) => [field, row[i]]));
             user.searchName = normalizeName(user.name);
+            user.joined = joinDay(user.joined);
             return user;
         });
         directoryAsOf = formatAsOf(data.lastUpdated);
@@ -987,6 +988,13 @@ function setupUserDirectory() {
     document.getElementById('userSort').addEventListener('change', event => {
         userSortPicked = event.target.value !== 'match';
         if (directoryUsers.length) filterUsers();
+    });
+    document.getElementById('userFilters').addEventListener('input', () => {
+        if (directoryUsers.length) filterUsers();
+    });
+    document.getElementById('userFilterClear').addEventListener('click', () => {
+        document.querySelectorAll('#userFilters input').forEach(input => { input.value = ''; });
+        filterUsers();
     });
     document.getElementById('userPager').addEventListener('click', event => {
         const button = event.target.closest('button[data-page]');
@@ -1034,42 +1042,77 @@ function updateSortOptions() {
     if (!searching && select.value === 'match') select.value = 'xp-desc';
 }
 
+// 'YYYY-MM-DD', which also compares correctly as text; '' when not recorded
+function joinDay(value) {
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(value || '')?.[0] || '';
+    return day && day < GEOPIXELS_TRACKING_START ? GEOPIXELS_TRACKING_START : day;
+}
+
+// "1,500", "500k" and "1.5m" all work. '' is no limit, NaN is not a number.
+function parseAmount(text) {
+    const value = text.replace(/[,\s]/g, '').toLowerCase();
+    if (!value) return '';
+    const match = /^(\d+\.?\d*|\.\d+)([km]?)$/.exec(value);
+    return match ? Math.round(match[1] * { '': 1, k: 1e3, m: 1e6 }[match[2]]) : NaN;
+}
+
+// Reads the filter boxes into [{ key, min, max }], skipping empty or invalid limits
+function activeUserFilters() {
+    const read = id => {
+        const input = document.getElementById(id);
+        const value = input.type === 'date' ? input.value : parseAmount(input.value);
+        const invalid = Number.isNaN(value);
+        input.setAttribute('aria-invalid', String(invalid));
+        return invalid ? '' : value;
+    };
+    return ['xp', 'level', 'joined']
+        .map(key => ({ key, min: read(`${key}Min`), max: read(`${key}Max`) }))
+        .filter(({ min, max }) => min !== '' || max !== '');
+}
+
+function passesFilters(user, filters) {
+    return filters.every(({ key, min, max }) => {
+        const value = user[key];
+        return value !== '' && (min === '' || value >= min) && (max === '' || value <= max);
+    });
+}
+
 // Returns a sorted copy. The sort is stable and the directory is in XP order,
-// so ties stay highest XP first.
+// so XP and level ties stay highest XP first.
 function sortUsers(users, sort) {
     const [key, direction] = sort.split('-');
     const sign = direction === 'asc' ? 1 : -1;
-    if (key !== 'playtime') return [...users].sort((a, b) => sign * (a[key] - b[key]));
-    // An earlier join date is a longer playtime; unknown dates go last either way
-    const day = user => {
-        const date = (user.joined || '').slice(0, 10);
-        return date && date < GEOPIXELS_TRACKING_START ? GEOPIXELS_TRACKING_START : date;
-    };
-    return users
-        .map(user => ({ user, day: day(user) }))
-        .sort((a, b) => {
-            if (!a.day || !b.day) return (a.day ? 0 : 1) - (b.day ? 0 : 1);
-            return a.day === b.day ? 0 : sign * (a.day < b.day ? 1 : -1);
-        })
-        .map(entry => entry.user);
+    if (key !== 'joined') return [...users].sort((a, b) => sign * (a[key] - b[key]));
+    // Dates are whole days. IDs are handed out in order, so they settle the order
+    // within a day. Unrecorded dates go last either way.
+    return [...users].sort((a, b) => {
+        if (!a.joined !== !b.joined) return a.joined ? -1 : 1;
+        if (a.joined !== b.joined) return a.joined < b.joined ? -sign : sign;
+        return sign * (a.id - b.id);
+    });
 }
 
 function filterUsers() {
     const sort = document.getElementById('userSort').value;
+    const filters = activeUserFilters();
+    const candidates = filters.length
+        ? directoryUsers.filter(user => passesFilters(user, filters))
+        : directoryUsers;
+    document.getElementById('userFilterCount').textContent = filters.length ? ` (${filters.length} on)` : '';
     const query = normalizeName(document.getElementById('userSearch').value);
     if (query) {
-        const matches = directoryUsers
+        const matches = candidates
             .map(user => ({ user, score: fuzzyScore(user.searchName, query) }))
             .filter(match => match.score !== null);
         // The sort is stable, so equal matches stay in XP order
         if (sort === 'match') matches.sort((a, b) => a.score - b.score);
         matchedUsers = matches.map(match => match.user);
     } else {
-        matchedUsers = directoryUsers;
+        matchedUsers = candidates;
     }
     if (sort !== 'match') matchedUsers = sortUsers(matchedUsers, sort);
     const total = directoryUsers.length.toLocaleString();
-    document.getElementById('userMeta').textContent = query
+    document.getElementById('userMeta').textContent = query || filters.length
         ? `${matchedUsers.length.toLocaleString()} of ${total} users match · ${directoryAsOf}`
         : `${total} users · ${directoryAsOf}`;
     showUserPage(1);
@@ -1120,7 +1163,7 @@ function renderUserRow(user, memberIds) {
             <td>${playerLabel(user.id, user.name, memberIds)}</td>
             <td data-label="Level">${user.level}</td>
             <td data-label="XP">${user.xp.toLocaleString()}</td>
-            <td data-label="Playing for">${playingFor(user.joined) || none}</td>
+            <td data-label="Joined">${joinedCell(user.joined) || none}</td>
             <td data-label="Discord" ${social(user.discord)}>${discord}</td>
             <td data-label="X" ${social(user.x)}>${link(user.x, xUrl(user.x))}</td>
             <td data-label="Reddit" ${social(user.reddit)}>${link(user.reddit, redditUrl(user.reddit))}</td>
@@ -1128,8 +1171,9 @@ function renderUserRow(user, memberIds) {
     `;
 }
 
-// Same duration rules as the GeoPixels profile card
-function playingFor(joined) {
+// The join date, with the time since then below it (same duration rules as the
+// GeoPixels profile card)
+function joinedCell(joined) {
     const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(joined || '');
     if (!match) return '';
     const from = new Date(+match[1], +match[2] - 1, +match[3]);
@@ -1146,7 +1190,8 @@ function playingFor(joined) {
         text = [years && `${years} yr`, months % 12 && `${months % 12} mo`].filter(Boolean).join(', ');
     }
     const date = from.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    return `<span title="${early ? `Since ${date} or earlier` : `Joined ${date}`}">${text}${early ? '+' : ''}</span>`;
+    const plus = early ? '+' : '';
+    return `<span${early ? ` title="Joined ${date} or earlier"` : ''}>${date}${plus}</span> <span class="joined-ago">${text}${plus}</span>`;
 }
 
 // Socials are free text; only values that look like a real handle become links

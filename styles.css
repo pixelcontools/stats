@@ -821,6 +821,47 @@ input[type="checkbox"] {
     outline: none;
     border-color: var(--accent);
 }
+.user-filters { margin-bottom: 14px; }
+.user-filters summary {
+    width: fit-content;
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+}
+.user-filter-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 20px;
+    margin-top: 12px;
+}
+.user-filters fieldset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    color: var(--text-muted);
+}
+.user-filters legend { padding: 0 0 4px; font-size: 0.8rem; }
+.user-filters input {
+    width: 9.5em;
+    min-width: 0;
+    padding: 7px 10px;
+    background: var(--bg-panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.9rem;
+    color-scheme: dark;
+}
+#levelMin, #levelMax { width: 5em; }
+.user-filters input:focus { outline: none; border-color: var(--accent); }
+.user-filters input[aria-invalid="true"] { border-color: #f87171; }
+.user-filter-note { margin-top: 10px; color: var(--text-muted); font-size: 0.8rem; }
+.joined-ago { display: block; color: var(--text-muted); font-size: 0.85em; }
 #userTable tbody td:first-child {
     width: auto;
     color: var(--text);
@@ -872,6 +913,10 @@ input[type="checkbox"] {
 
     /* Page number on its own line above the buttons */
     .user-pager label { order: -1; flex-basis: 100%; text-align: center; }
+
+    .user-filters fieldset { flex-basis: 100%; }
+    .user-filters input, #levelMin, #levelMax { flex: 1; width: 0; }
+    .joined-ago { display: inline; }
 
     /* Each user becomes a card */
     #userTable, #userTable tbody { display: block; }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=8">
+    <link rel="stylesheet" href="styles.css?v=9">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -189,10 +189,35 @@
                             <option value="xp-asc">XP: low to high</option>
                             <option value="level-desc">Level: high to low</option>
                             <option value="level-asc">Level: low to high</option>
-                            <option value="playtime-desc">Playtime: longest first</option>
-                            <option value="playtime-asc">Playtime: shortest first</option>
+                            <option value="joined-asc">Join date: oldest first</option>
+                            <option value="joined-desc">Join date: newest first</option>
                         </select>
                     </div>
+                    <details id="userFilters" class="user-filters">
+                        <summary>Filters<span id="userFilterCount"></span></summary>
+                        <div class="user-filter-grid">
+                            <fieldset>
+                                <legend>XP</legend>
+                                <input type="text" id="xpMin" inputmode="text" placeholder="Min, e.g. 500k" aria-label="Minimum XP" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="xpMax" inputmode="text" placeholder="Max, e.g. 2m" aria-label="Maximum XP" autocomplete="off">
+                            </fieldset>
+                            <fieldset>
+                                <legend>Level</legend>
+                                <input type="text" id="levelMin" inputmode="numeric" placeholder="Min" aria-label="Minimum level" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="levelMax" inputmode="numeric" placeholder="Max" aria-label="Maximum level" autocomplete="off">
+                            </fieldset>
+                            <fieldset>
+                                <legend>Joined</legend>
+                                <input type="date" id="joinedMin" min="2025-09-27" aria-label="Joined on or after">
+                                <span>to</span>
+                                <input type="date" id="joinedMax" min="2025-09-27" aria-label="Joined on or before">
+                            </fieldset>
+                            <button type="button" id="userFilterClear" class="toggle-btn">Clear filters</button>
+                        </div>
+                        <p class="user-filter-note">GeoPixels began recording join dates on Sep 27, 2025, so anyone who joined before then shows that date with a "+". Join date filters leave out players with no recorded date.</p>
+                    </details>
                     <p id="userMeta" class="event-meta" aria-live="polite">Loading users…</p>
                     <table id="userTable">
                         <thead>
@@ -200,7 +225,7 @@
                                 <th>User</th>
                                 <th>Level</th>
                                 <th>XP</th>
-                                <th>Playing For</th>
+                                <th>Joined</th>
                                 <th>Discord</th>
                                 <th>X / Twitter</th>
                                 <th>Reddit</th>
@@ -248,6 +273,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=8"></script>
+    <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -22,8 +22,8 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - Top 100 of all GeoPixels players by colors owned and by XP
 
 ### 👥 Users
-- Every GeoPixels player with level, XP, time playing and public socials, with fuzzy name search
-- Sort by XP, level or playtime in either direction, 100 players per page
+- Every GeoPixels player with level, XP, join date and public socials, with fuzzy name search
+- Sort by XP, level or join date in either direction, filter by XP, level and join date ranges, 100 players per page
 - Built by `scripts/global_data.py` on every full scan
 
 ### 🎉 Events
