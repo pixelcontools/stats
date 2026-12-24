@@ -15,7 +15,7 @@ The user asked for this skill to push without a separate confirmation. Pushing i
 
 ## Facts
 
-- Repo: `C:\Users\jr\Documents\GitHub\stats` → `github.com/pixelcontools/stats`, branch `main`.
+- Repo: `$HOME\Documents\GitHub\stats` → `github.com/pixelcontools/stats`, branch `main`.
 - Endpoint: `POST https://geopixels.net/GetUserProfile`, body `{"targetId": <id>}`, header
   `Content-Type: application/json`. No auth needed. Missing IDs return HTTP 404 `Target user not found.`
 - Field: `eventPixels` (int). Also used: `name`, `level`, `guildName`.
@@ -37,7 +37,7 @@ Follow every step in order.
 ### Step 1 — Sync the repo
 
 ```powershell
-cd C:\Users\jr\Documents\GitHub\stats
+cd "$HOME\Documents\GitHub\stats"
 git fetch origin
 git merge --ff-only origin/main
 ```
@@ -50,7 +50,7 @@ Tell the user the scan takes about 75 minutes, then run it in the background (Ba
 and wait for the completion notice. Do not poll.
 
 ```bash
-cd /c/Users/jr/Documents/GitHub/stats
+cd "$HOME/Documents/GitHub/stats"
 PYTHONIOENCODING=utf-8 python -u scripts/fetch_events.py
 ```
 
@@ -94,7 +94,7 @@ top scores mostly equal or higher. A large drop usually means a failed scan — 
 Start a server in the background:
 
 ```bash
-cd /c/Users/jr/Documents/GitHub/stats && python -m http.server 8000
+cd "$HOME/Documents/GitHub/stats" && python -m http.server 8000
 ```
 
 With the built-in browser (`mcp__Claude_Browser__*`):
@@ -111,7 +111,7 @@ Stop the server afterwards (TaskStop on the background task). Report PASS/FAIL; 
 Stage only what this update changed — never `git add -A` (the repo has unrelated untracked files).
 
 ```bash
-cd /c/Users/jr/Documents/GitHub/stats
+cd "$HOME/Documents/GitHub/stats"
 git add event_leaderboard.json            # plus any script changes from Step 2
 git commit -m "chore: refresh event leaderboard (<YYYY-MM-DD>)"
 git push origin main
