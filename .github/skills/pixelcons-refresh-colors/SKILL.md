@@ -1,5 +1,5 @@
 ---
-name: refresh-member-colors
+name: pixelcons-refresh-colors
 description: "Use for a quick stats refresh of current and former PIXELCONS members already tracked in userdata_pixelcons.json. Starts a local server, validates the app in a browser, then provides deployment commands."
 argument-hint: "No arguments needed"
 ---

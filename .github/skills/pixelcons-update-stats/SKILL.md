@@ -1,5 +1,5 @@
 ---
-name: update-stats-data
+name: pixelcons-update-stats
 description: "Use when the user says 'Update the data for this application' or 'refresh the stats data' or 'fetch fresh color ownership data'. Fetches fresh Pixelcon color ownership data from the GeoPixels API, starts a local server, validates the app works correctly in a browser via Playwright MCP, then provides ready-to-run git commands for deployment. Do NOT push automatically — always present the commands for the user to run."
 argument-hint: "Optional: absolute path to an existing raw users.json to skip API fetch"
 ---

@@ -1,6 +1,6 @@
 ---
-name: top-colors-report
-description: "Use when the user asks 'who has the most colors', 'show me the top color owners', 'top 100 users by colors', or any variation. Generates a markdown table of the top N users ranked by colors owned, using the raw users.json dump produced by update-stats-data or refresh-member-colors. Output is always a temp file — the site only tracks PIXELCONS members, so this report is for informational use only and is never committed."
+name: geopixels-top-colors-report
+description: "Use when the user asks 'who has the most colors', 'show me the top color owners', 'top 100 users by colors', or any variation. Generates a markdown table of the top N users ranked by colors owned, using the raw users.json dump produced by pixelcons-update-stats or pixelcons-refresh-colors. Output is always a temp file — the site only tracks PIXELCONS members, so this report is for informational use only and is never committed."
 argument-hint: "Optional: number of users to include (default 100)"
 ---
 
@@ -21,7 +21,7 @@ $repoRoot = git rev-parse --show-toplevel
 Test-Path (Join-Path $repoRoot 'scripts\users.json')
 ```
 
-If `False`, tell the user they need to run the `update-stats-data` skill first to fetch a raw dump, then stop.
+If `False`, tell the user they need to run the `pixelcons-update-stats` skill first to fetch a raw dump, then stop.
 
 If `True`, also report its last-write timestamp so the user knows how fresh the data is:
 
