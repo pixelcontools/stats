@@ -26,6 +26,9 @@ from global_data import DIRECTORY_PATH, GLOBAL_PATH, write_global
 TOTAL_USERS = 25000
 BATCH_SIZE = 50  # Concurrent requests per batch
 PAUSE_SECONDS = 6  # Pause between batches to be API-courteous
+# Stop early after this many consecutive confirmed-missing IDs. The largest gap
+# between real players was 32 IDs in December 2026.
+EMPTY_STOP = 1000
 
 session = requests.Session()
 session.headers.update({"Content-Type": "application/json"})
@@ -42,6 +45,7 @@ def main():
 
     all_users = []
     failed = []
+    last_seen = 0  # highest ID that was a player or a failed request
     start_time = time.time()
 
     print(f"Fetching {TOTAL_USERS} user profiles...")
@@ -58,8 +62,10 @@ def main():
         for user_id, result in zip(user_ids, results):
             if result == "FAILED":
                 failed.append(user_id)
+                last_seen = user_id
             elif result:
                 all_users.append(result)
+                last_seen = user_id
 
         elapsed = time.time() - start_time
         progress = batch_end / TOTAL_USERS * 100
@@ -69,6 +75,9 @@ def main():
             flush=True,
         )
 
+        if batch_end - last_seen >= EMPTY_STOP:
+            print(f"No players in the last {batch_end - last_seen} IDs; stopping at {batch_end}.", flush=True)
+            break
         if batch_end < TOTAL_USERS:
             time.sleep(PAUSE_SECONDS)
 
@@ -99,7 +108,7 @@ def main():
     previous_count = len(roster)
     merge_profiles(roster, all_users)
     write_roster(roster)
-    events = write_leaderboard(all_users, TOTAL_USERS)
+    events = write_leaderboard(all_users, batch_end)
     write_global(all_users)
 
     total_time = time.time() - start_time
