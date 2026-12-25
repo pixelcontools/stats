@@ -26,10 +26,6 @@ The user asked for this skill to push without a separate confirmation. Pushing i
 - Scripts: `scripts/fetch_events.py` (scan, ~75 min for 25k IDs at 50/batch + 6s pause) and
   `scripts/event_data.py` (shared builder). `scripts/fetch_users.py` (full PIXELCONS scan, also 25k)
   writes the same leaderboard as a by-product, so after a full stats scan the event data is already fresh.
-- `star_leaderboard.json` (Star Collectors table on the same tab) is written by both scans through
-  `scripts/star_data.py`. Star counts are not public, so it adds up the prices of equipped shop items
-  (`customizationsSet`) and keeps items seen in earlier scans: never delete the file before a scan.
-  An "unknown shop items" warning means the shop changed; update `ITEMS` from geopixels.net/js/userMenu.js.
 - Deploy: `.github/workflows/deploy.yml` copies `event_leaderboard.json` into `docs/` on every push to `main`.
 - `app.js` loads `event_leaderboard.json` with `cache: 'no-cache'`; PIXELCONS members in the top 100
   are highlighted and clickable.
@@ -58,7 +54,7 @@ cd "$HOME/Documents/GitHub/stats"
 PYTHONIOENCODING=utf-8 python -u scripts/fetch_events.py
 ```
 
-For a quick refresh, add `--known` (~2 min): it rechecks only players who had event pixels or shop items
+For a quick refresh, add `--known` (~2 min): it rechecks only players who had event pixels
 in `scripts/users.json`. New participants appear after the next full scan, so say so in the report.
 
 Exit codes:
@@ -119,7 +115,7 @@ Stage only what this update changed — never `git add -A` (the repo has unrelat
 
 ```bash
 cd "$HOME/Documents/GitHub/stats"
-git add event_leaderboard.json star_leaderboard.json  # plus any script changes from Step 2
+git add event_leaderboard.json            # plus any script changes from Step 2
 git commit -m "chore: refresh event leaderboard (<YYYY-MM-DD>)"
 git push origin main
 ```

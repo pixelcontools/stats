@@ -9,7 +9,7 @@ Usage:
     python scripts/fetch_events.py --from-raw scripts/users.json  # no API calls
 
 --known rechecks the players in scripts/users.json (from the last
-fetch_users.py --save-raw) that had event pixels or shop items. Players who
+fetch_users.py --save-raw) that had event pixels. Players who
 joined the event since then only appear after a full scan.
 
 The scan prints the highest valid ID it found. If that is close to --max-id,
@@ -25,7 +25,6 @@ import sys
 import time
 
 from event_data import EVENT_PATH, write_leaderboard
-from star_data import STAR_PATH, write_stars
 
 API_URL = "https://geopixels.net/GetUserProfile"
 DEFAULT_MAX_ID = 25000
@@ -54,7 +53,7 @@ def fetch_user(session, user_id, retries=2):
 
 
 def slim(profile):
-    return {k: profile.get(k) for k in ("id", "name", "level", "eventPixels", "guildName", "customizationsSet")}
+    return {k: profile.get(k) for k in ("id", "name", "level", "eventPixels", "guildName")}
 
 
 def scan(all_ids):
@@ -112,7 +111,7 @@ def main():
     elif args.known:
         with open("scripts/users.json", encoding="utf-8") as f:
             known = {p["id"]: p for p in json.load(f)}
-        ids = sorted(i for i, p in known.items() if p.get("eventPixels") or p.get("customizationsSet"))
+        ids = sorted(i for i, p in known.items() if p.get("eventPixels"))
         fresh, failed = scan(ids)
         if len(failed) > len(ids) // 100:
             raise SystemExit(f"{len(failed)} of {len(ids)} players failed. The leaderboard was not updated.")
@@ -127,13 +126,12 @@ def main():
         raise SystemExit("No profiles fetched. The leaderboard was not updated.")
 
     data = write_leaderboard(profiles, scanned_through)
-    write_stars(profiles)
     top = data["entries"][0]
     print("-" * 60)
     print(f"Profiles found: {data['profilesFound']} | highest ID: {data['maxIdFound']}")
     print(f"Players with event pixels: {data['participants']}")
     print(f"#1: {top['n']}#{top['i']} with {top['p']:,} event pixels")
-    print(f"Wrote {EVENT_PATH} ({len(data['entries'])} entries) and {STAR_PATH}")
+    print(f"Wrote {EVENT_PATH} ({len(data['entries'])} entries)")
     if failed:
         print(f"WARNING: {len(failed)} IDs failed after retries: {failed[:50]}")
     if not (args.from_raw or args.known) and data["maxIdFound"] > scanned_through - HEADROOM_WARNING:
