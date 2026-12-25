@@ -58,6 +58,9 @@ cd "$HOME/Documents/GitHub/stats"
 PYTHONIOENCODING=utf-8 python -u scripts/fetch_events.py
 ```
 
+For a quick refresh, add `--known` (~2 min): it rechecks only players who had event pixels or shop items
+in `scripts/users.json`. New participants appear after the next full scan, so say so in the report.
+
 Exit codes:
 - `0` — done.
 - `2` — a valid user ID was found within 1000 of the scan limit: the site has grown. Rerun with

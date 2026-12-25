@@ -5,7 +5,12 @@ Scan GeoPixels user IDs 1–25000 for eventPixels and write event_leaderboard.js
 Usage:
     python scripts/fetch_events.py                 # scan 1..25000
     python scripts/fetch_events.py --max-id 30000  # scan further
+    python scripts/fetch_events.py --known         # quick: only players already in the event (~2 min)
     python scripts/fetch_events.py --from-raw scripts/users.json  # no API calls
+
+--known rechecks the players in scripts/users.json (from the last
+fetch_users.py --save-raw) that had event pixels or shop items. Players who
+joined the event since then only appear after a full scan.
 
 The scan prints the highest valid ID it found. If that is close to --max-id,
 the site has grown past the scan range: raise --max-id (and TOTAL_USERS in
@@ -52,16 +57,16 @@ def slim(profile):
     return {k: profile.get(k) for k in ("id", "name", "level", "eventPixels", "guildName", "customizationsSet")}
 
 
-def scan(max_id):
+def scan(all_ids):
     import requests
 
     session = requests.Session()
     session.headers.update({"Content-Type": "application/json"})
     profiles, failed = [], []
     start = time.time()
-    print(f"Scanning IDs 1..{max_id} (batch {BATCH_SIZE}, pause {PAUSE_SECONDS}s)", flush=True)
-    for batch_start in range(1, max_id + 1, BATCH_SIZE):
-        ids = list(range(batch_start, min(batch_start + BATCH_SIZE - 1, max_id) + 1))
+    print(f"Scanning {len(all_ids)} IDs up to {all_ids[-1]} (batch {BATCH_SIZE}, pause {PAUSE_SECONDS}s)", flush=True)
+    for batch_start in range(0, len(all_ids), BATCH_SIZE):
+        ids = all_ids[batch_start:batch_start + BATCH_SIZE]
         with concurrent.futures.ThreadPoolExecutor(max_workers=BATCH_SIZE) as pool:
             results = list(pool.map(lambda i: fetch_user(session, i), ids))
         for uid, res in zip(ids, results):
@@ -70,11 +75,11 @@ def scan(max_id):
             elif res:
                 profiles.append(slim(res))
         print(
-            f"{ids[-1]:6d}/{max_id} | valid {len(profiles):6d} | failed {len(failed)} | "
+            f"{ids[-1]:6d}/{all_ids[-1]} | valid {len(profiles):6d} | failed {len(failed)} | "
             f"{time.time() - start:.0f}s",
             flush=True,
         )
-        if ids[-1] < max_id:
+        if ids[-1] != all_ids[-1]:
             time.sleep(PAUSE_SECONDS)
 
     # One slower retry pass so a bad batch doesn't drop real players.
@@ -96,6 +101,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-id", type=int, default=DEFAULT_MAX_ID)
     parser.add_argument("--from-raw", help="Build from a raw profile dump instead of the API")
+    parser.add_argument("--known", action="store_true", help="Only recheck known event players")
     args = parser.parse_args()
 
     if args.from_raw:
@@ -103,8 +109,18 @@ def main():
             profiles = json.load(f)
         failed = []
         scanned_through = max(p["id"] for p in profiles)
+    elif args.known:
+        with open("scripts/users.json", encoding="utf-8") as f:
+            known = {p["id"]: p for p in json.load(f)}
+        ids = sorted(i for i, p in known.items() if p.get("eventPixels") or p.get("customizationsSet"))
+        fresh, failed = scan(ids)
+        if len(failed) > len(ids) // 100:
+            raise SystemExit(f"{len(failed)} of {len(ids)} players failed. The leaderboard was not updated.")
+        known.update((p["id"], p) for p in fresh)
+        profiles = list(known.values())
+        scanned_through = max(known)
     else:
-        profiles, failed = scan(args.max_id)
+        profiles, failed = scan(list(range(1, args.max_id + 1)))
         scanned_through = args.max_id
 
     if not profiles:
@@ -120,7 +136,7 @@ def main():
     print(f"Wrote {EVENT_PATH} ({len(data['entries'])} entries) and {STAR_PATH}")
     if failed:
         print(f"WARNING: {len(failed)} IDs failed after retries: {failed[:50]}")
-    if not args.from_raw and data["maxIdFound"] > scanned_through - HEADROOM_WARNING:
+    if not (args.from_raw or args.known) and data["maxIdFound"] > scanned_through - HEADROOM_WARNING:
         print(
             f"WARNING: a valid ID ({data['maxIdFound']}) is within {HEADROOM_WARNING} of the "
             f"scan limit ({scanned_through}). Raise --max-id and rescan."
