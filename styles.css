@@ -790,6 +790,28 @@ input[type="checkbox"] {
 .event-no-guild {
     color: var(--text-dim);
 }
+.star-jump {
+    margin: 0 0 14px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.star-jump:hover { text-decoration: underline; }
+#starSection { scroll-margin-top: 20px; }
+#starTable tbody td:first-child {
+    width: auto;
+    color: var(--text);
+    font-size: inherit;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+#starTable td:nth-child(2) { white-space: nowrap; }
+.star-item { display: inline-block; margin-right: 12px; }
+.star-price { color: var(--text-muted); }
 
 /* ── Users tab ──────────────────────────────────────────── */
 .user-search {

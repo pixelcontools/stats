@@ -122,6 +122,7 @@ function initializeApp() {
     initTopPartners();
     initRankings();
     loadEventLeaderboard();
+    loadStarLeaderboard();
     loadGlobalLeaderboards();
 }
 
@@ -891,6 +892,39 @@ function renderEventLeaderboard(data) {
     if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
     meta.textContent = parts.join(' · ');
     tbody.innerHTML = renderPlayerRows(entries, 'p');
+}
+
+// Star counts are not public: this adds up the prices of shop items seen on each profile
+async function loadStarLeaderboard() {
+    const meta = document.getElementById('starMeta');
+    document.getElementById('starJump').addEventListener('click', () => {
+        document.getElementById('starSection').scrollIntoView();
+    });
+    try {
+        const response = await fetch('star_leaderboard.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const entries = data.entries.filter(entry => entry.s > 0);
+        const memberIds = new Set(processedData.users.map(u => u.id));
+        meta.textContent = `${entries.length} players, ranked by the star price of the Holiday Shop items seen on their profile. `
+            + 'Profiles only show equipped items, so real totals can be higher. '
+            + `Items without a star price were unlocked another way · ${formatAsOf(data.lastUpdated)}`;
+        document.querySelector('#starTable tbody').innerHTML = entries.map(entry => `
+            <tr${memberIds.has(entry.i) ? ' class="event-member-row"' : ''}>
+                <td>${playerLabel(entry.i, entry.n, memberIds)}</td>
+                <td>★ ${entry.s.toLocaleString()}</td>
+                <td>${entry.items.map(id => renderStarItem(data.items[id], id)).join(' ')}</td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading star leaderboard:', error);
+        meta.textContent = 'Star data is not available yet.';
+    }
+}
+
+function renderStarItem(item, id) {
+    const price = item?.s ? ` <span class="star-price">★${item.s}</span>` : '';
+    return `<span class="star-item">${escapeHtml(item?.n ?? `Item ${id}`)}${price}</span>`;
 }
 
 // ALL-PLAYER LEADERBOARDS (events, global)

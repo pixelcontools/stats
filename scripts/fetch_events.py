@@ -20,6 +20,7 @@ import sys
 import time
 
 from event_data import EVENT_PATH, write_leaderboard
+from star_data import STAR_PATH, write_stars
 
 API_URL = "https://geopixels.net/GetUserProfile"
 DEFAULT_MAX_ID = 25000
@@ -48,7 +49,7 @@ def fetch_user(session, user_id, retries=2):
 
 
 def slim(profile):
-    return {k: profile.get(k) for k in ("id", "name", "level", "eventPixels", "guildName")}
+    return {k: profile.get(k) for k in ("id", "name", "level", "eventPixels", "guildName", "customizationsSet")}
 
 
 def scan(max_id):
@@ -110,12 +111,13 @@ def main():
         raise SystemExit("No profiles fetched. The leaderboard was not updated.")
 
     data = write_leaderboard(profiles, scanned_through)
+    write_stars(profiles)
     top = data["entries"][0]
     print("-" * 60)
     print(f"Profiles found: {data['profilesFound']} | highest ID: {data['maxIdFound']}")
     print(f"Players with event pixels: {data['participants']}")
     print(f"#1: {top['n']}#{top['i']} with {top['p']:,} event pixels")
-    print(f"Wrote {EVENT_PATH} ({len(data['entries'])} entries)")
+    print(f"Wrote {EVENT_PATH} ({len(data['entries'])} entries) and {STAR_PATH}")
     if failed:
         print(f"WARNING: {len(failed)} IDs failed after retries: {failed[:50]}")
     if not args.from_raw and data["maxIdFound"] > scanned_through - HEADROOM_WARNING:

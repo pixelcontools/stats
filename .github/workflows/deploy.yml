@@ -30,6 +30,7 @@ jobs:
         run: |
           cp userdata_pixelcons.json docs/userdata_pixelcons.json
           cp event_leaderboard.json docs/event_leaderboard.json
+          cp star_leaderboard.json docs/star_leaderboard.json
           cp global_leaderboard.json docs/global_leaderboard.json
           cp user_directory.json docs/user_directory.json
           cp index.html docs/index.html
