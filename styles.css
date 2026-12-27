@@ -792,16 +792,19 @@ input[type="checkbox"] {
 }
 
 /* ── Guilds tab ─────────────────────────────────────────── */
-#guildTable td:nth-child(2) { overflow-wrap: anywhere; }
+#guildTable td:nth-child(2) { overflow-wrap: anywhere; font-size: inherit; font-weight: 600; }
 #guildTable td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .guild-limit { color: var(--text-dim); }
 
-@media (max-width: 700px) {
-    #guildTable th, #guildTable td { padding: 10px 6px; }
-    #guildTable th { letter-spacing: 0.02em; }
-    #guildTable td:first-child { width: 34px; }
-    .guild-limit { display: none; }
+/* ── Wide tables scroll sideways inside their own frame ─── */
+.table-scroll {
+    overflow-x: auto;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
+.table-scroll table { border: none; border-radius: 0; box-shadow: none; }
 
 /* ── Users tab ──────────────────────────────────────────── */
 .user-search {
@@ -934,23 +937,8 @@ input[type="checkbox"] {
     .user-filters fieldset { flex-basis: 100%; }
     .user-filters input, #levelMin, #levelMax, #idMin, #idMax { flex: 1; width: 0; }
     .user-filters .user-filter-socials input { flex: none; width: 18px; height: 18px; }
-    .joined-ago { display: inline; }
-
-    /* Each user becomes a card */
-    #userTable, #userTable tbody { display: block; }
-    #userTable thead, #userTable .social-empty { display: none; }
-    #userTable tbody tr {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 18px;
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--border);
-    }
-    #userTable tbody td { padding: 0; border: none; }
-    #userTable tbody td:first-child, #userTable .social-cell { flex-basis: 100%; }
-    #userTable td[data-label]::before {
-        content: attr(data-label) " ";
-        color: var(--text-muted);
-        font-size: 0.8em;
-    }
+    /* Keep every column, on one line each, and swipe sideways to see the rest */
+    .table-scroll th, .table-scroll td { white-space: nowrap; }
+    #userTable td, #userTable .copy-cell { overflow-wrap: normal; }
+    #guildTable td:nth-child(2) { overflow-wrap: normal; }
 }

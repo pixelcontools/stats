@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="styles.css?v=13">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -182,23 +182,26 @@
             <div id="guilds" class="tab-content">
                 <div class="ranking-section">
                     <h2>Guild Rankings</h2>
-                    <div class="sort-controls">
-                        <label>Sort by:</label>
-                        <button type="button" class="toggle-btn active" data-guild-sort="x" aria-pressed="true">XP</button>
-                        <button type="button" class="toggle-btn" data-guild-sort="m" aria-pressed="false">Members</button>
+                    <div class="user-controls">
+                        <select id="guildSort" class="user-sort" aria-label="Sort guilds">
+                            <option value="x" selected>XP: high to low</option>
+                            <option value="m">Members: high to low</option>
+                        </select>
                     </div>
                     <p id="guildMeta" class="event-meta">Loading guild data…</p>
-                    <table id="guildTable">
-                        <thead>
-                            <tr>
-                                <th>Rank</th>
-                                <th>Guild</th>
-                                <th>Members</th>
-                                <th>Guild XP</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Guild table">
+                        <table id="guildTable">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Guild</th>
+                                    <th>Members</th>
+                                    <th>Guild XP</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -258,21 +261,23 @@
                         <p class="user-filter-note">GeoPixels began recording join dates on Sep 27, 2025, so anyone who joined before then shows that date with a "+". Join date filters leave out players with no recorded date.</p>
                     </details>
                     <p id="userMeta" class="event-meta" aria-live="polite">Loading users…</p>
-                    <table id="userTable">
-                        <thead>
-                            <tr>
-                                <th>User</th>
-                                <th>ID</th>
-                                <th>Level</th>
-                                <th>XP</th>
-                                <th>Joined</th>
-                                <th>Discord</th>
-                                <th>X / Twitter</th>
-                                <th>Reddit</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="User table">
+                        <table id="userTable">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>ID</th>
+                                    <th>Level</th>
+                                    <th>XP</th>
+                                    <th>Joined</th>
+                                    <th>Discord</th>
+                                    <th>X / Twitter</th>
+                                    <th>Reddit</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                     <nav id="userPager" class="user-pager" aria-label="User pages" hidden>
                         <button type="button" class="toggle-btn" data-page="first">First</button>
                         <button type="button" class="toggle-btn" data-page="prev">Previous</button>
@@ -313,6 +318,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=12"></script>
+    <script src="app.js?v=13"></script>
 </body>
 </html>

@@ -957,22 +957,18 @@ async function loadGuildLeaderboard() {
         const response = await fetch('guild_leaderboard.json', { cache: 'no-cache' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         guildData = await response.json();
-        renderGuildLeaderboard();
     } catch (error) {
         console.error('Error loading guild leaderboard:', error);
         meta.textContent = 'Guild data is not available right now.';
         return;
     }
-    document.querySelectorAll('[data-guild-sort]').forEach(button => {
-        button.addEventListener('click', () => {
-            guildSort = button.dataset.guildSort;
-            document.querySelectorAll('[data-guild-sort]').forEach(other => {
-                other.classList.toggle('active', other === button);
-                other.setAttribute('aria-pressed', String(other === button));
-            });
-            renderGuildLeaderboard();
-        });
+    const select = document.getElementById('guildSort');
+    select.addEventListener('change', () => {
+        guildSort = select.value;
+        renderGuildLeaderboard();
     });
+    guildSort = select.value; // the browser may restore an earlier pick
+    renderGuildLeaderboard();
 }
 
 function renderGuildLeaderboard() {
@@ -1223,17 +1219,16 @@ function renderUserRow(user, memberIds) {
         ? `<button type="button" class="copy-cell" data-copy="${escapeHtml(value)}" title="${title}">${escapeHtml(value)}</button>`
         : none;
     const name = user.searchName ? escapeHtml(user.name) : '<span class="event-no-guild">(no name)</span>';
-    const social = value => `class="social-cell${value ? '' : ' social-empty'}"`;
     return `
         <tr>
             <td>${playerLabel(user.id, user.name, memberIds, name)}</td>
-            <td data-label="ID">${copyable(String(user.id), 'Copy user ID')}</td>
-            <td data-label="Level">${user.level}</td>
-            <td data-label="XP">${user.xp.toLocaleString()}</td>
-            <td data-label="Joined">${joinedCell(user.joined) || none}</td>
-            <td data-label="Discord" ${social(user.discord)}>${copyable(user.discord, 'Copy Discord name')}</td>
-            <td data-label="X" ${social(user.x)}>${link(user.x, xUrl(user.x))}</td>
-            <td data-label="Reddit" ${social(user.reddit)}>${link(user.reddit, redditUrl(user.reddit))}</td>
+            <td>${copyable(String(user.id), 'Copy user ID')}</td>
+            <td>${user.level}</td>
+            <td>${user.xp.toLocaleString()}</td>
+            <td>${joinedCell(user.joined) || none}</td>
+            <td>${copyable(user.discord, 'Copy Discord name')}</td>
+            <td>${link(user.x, xUrl(user.x))}</td>
+            <td>${link(user.reddit, redditUrl(user.reddit))}</td>
         </tr>
     `;
 }
