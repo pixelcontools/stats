@@ -1129,6 +1129,7 @@ async function loadUserDirectory() {
         directoryUsers = data.users.map(row => {
             const user = Object.fromEntries(data.fields.map((field, i) => [field, row[i]]));
             user.searchName = normalizeName(user.name);
+            user.handles = [user.discord, user.x, user.reddit].map(normalizeHandle).filter(Boolean);
             user.joined = joinDay(user.joined);
             user.guild = guildOf(guilds, user.id)?.n || '';
             user.colors = colors?.[user.id] ?? null;
@@ -1197,6 +1198,29 @@ function fuzzyScore(name, query) {
         if (best === null || pos - start < best) best = pos - start;
     }
     return best === null ? null : 3 + best;
+}
+
+// A social value, or a search for one, cut down to the handle, so "@Some_One",
+// "some one" and a profile link all match the same player
+function normalizeHandle(text) {
+    return normalizeName(text)
+        .replace(/^(https?:\/\/)?(www\.)?((x|twitter|reddit)\.com\/)?/, '')
+        .replace(/^\/?(u|user)\//, '')
+        .replace(/[@_.\-\/]/g, '');
+}
+
+// Lower is better, null is no match. Names match as above. Discord, X and Reddit
+// need the typed text in one piece, and rank just behind an equally good name.
+function searchScore(user, query, handle) {
+    let best = fuzzyScore(user.searchName, query);
+    if (!handle) return best;
+    for (const social of user.handles) {
+        const at = social.indexOf(handle);
+        if (at === -1) continue;
+        const score = (social === handle ? 0 : at === 0 ? 1 : 2) + 0.5;
+        if (best === null || score < best) best = score;
+    }
+    return best;
 }
 
 // "Best match" only makes sense while searching
@@ -1276,8 +1300,9 @@ function filterUsers() {
     document.getElementById('userFilterCount').textContent = filters.length ? ` (${filters.length} on)` : '';
     const query = normalizeName(document.getElementById('userSearch').value);
     if (query) {
+        const handle = normalizeHandle(query);
         const matches = candidates
-            .map(user => ({ user, score: fuzzyScore(user.searchName, query) }))
+            .map(user => ({ user, score: searchScore(user, query, handle) }))
             .filter(match => match.score !== null);
         // The sort is stable, so equal matches stay in XP order
         if (sort === 'match') matches.sort((a, b) => a.score - b.score);

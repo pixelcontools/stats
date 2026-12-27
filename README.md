@@ -21,7 +21,7 @@ The top of the site has two expandable sections. **Pixelcons** holds Top 500, My
 - **Most Unique Colors**: Users with the most colors owned by no one else
 
 ### 🌐 Global Rankings
-- Every GeoPixels player with rank, guild, level, XP, colors owned, join date and public socials, with fuzzy name search
+- Every GeoPixels player with rank, guild, level, XP, colors owned, join date and public socials, with fuzzy name search and Discord, X and Reddit handle search
 - Click any player for their guild tag. Tags are owner-written HTML, so they are drawn in a sandboxed frame
 - Once tracked as a PIXELCONS member, a player stays counted after leaving the guild
 - Sort by XP, level, colors owned, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page
