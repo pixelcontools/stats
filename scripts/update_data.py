@@ -15,7 +15,7 @@ Then run this script (defaults to scripts/users.json):
 import json
 import sys
 import os
-from global_data import DIRECTORY_PATH, GLOBAL_PATH, dump_time, write_global
+from global_data import DIRECTORY_PATH, GLOBAL_PATH, USER_GUILDS_PATH, dump_time, write_global
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 
 
@@ -47,7 +47,7 @@ def main():
     print(f"Total users in source: {len(users)}")
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
-    print(f"Wrote {GLOBAL_PATH} and {DIRECTORY_PATH}")
+    print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH} and {USER_GUILDS_PATH}")
 
 
 if __name__ == "__main__":

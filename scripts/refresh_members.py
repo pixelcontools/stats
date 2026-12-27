@@ -18,6 +18,7 @@ import requests
 import concurrent.futures
 import time
 from typing import Optional, Dict
+from global_data import refresh_user_guilds
 from member_data import PIXELCONS_LEADER_ID, ROSTER_PATH, load_roster, update_profile, write_roster
 
 API_URL = "https://geopixels.net/GetUserProfile"
@@ -52,6 +53,7 @@ def main():
 
     start_time = time.time()
     failed = []
+    fetched = []
     guild_tags = {}
 
     for batch_start in range(0, len(member_ids), BATCH_SIZE):
@@ -64,6 +66,7 @@ def main():
             if result is None:
                 failed.append(user_id)
                 continue
+            fetched.append(result)
             roster[user_id] = update_profile(result, roster[user_id])
             if "guildTag" in result:
                 guild_tags[user_id] = result["guildTag"]
@@ -78,6 +81,7 @@ def main():
     if len(failed) == len(roster):
         raise SystemExit("No profiles refreshed. The roster was not updated.")
     write_roster(roster)
+    refresh_user_guilds(fetched)  # current guilds and tags of tracked members
 
     total_time = time.time() - start_time
     print("-" * 60)

@@ -26,7 +26,9 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - Built by `scripts/guild_data.py` on every full scan from GeoPixels' public guild search. Guilds left out of that search show their member count only, and GeoPixels publishes no guild creation date
 
 ### 👥 Users
-- Every GeoPixels player with level, XP, join date and public socials, with fuzzy name search
+- Every GeoPixels player with guild, level, XP, join date and public socials, with fuzzy name search
+- Click any player for their guild tag. Tags are owner-written HTML, so they are drawn in a sandboxed frame
+- Once tracked as a PIXELCONS member, a player stays counted after leaving the guild
 - Sort by XP, level, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page
 - Built by `scripts/global_data.py` on every full scan
 

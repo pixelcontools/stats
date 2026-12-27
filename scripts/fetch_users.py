@@ -21,7 +21,7 @@ import concurrent.futures
 from member_data import ROSTER_PATH, load_roster, merge_profiles, write_roster
 from event_data import EVENT_PATH, write_leaderboard
 from fetch_events import fetch_user
-from global_data import DIRECTORY_PATH, GLOBAL_PATH, write_global
+from global_data import DIRECTORY_PATH, GLOBAL_PATH, USER_GUILDS_PATH, write_global
 from guild_data import GUILD_PATH, write_guilds
 
 TOTAL_USERS = 25000
@@ -124,7 +124,7 @@ def main():
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
     print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
-    print(f"Wrote {GLOBAL_PATH} and {DIRECTORY_PATH} ({len(all_users)} players)")
+    print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH} and {USER_GUILDS_PATH} ({len(all_users)} players)")
     if guilds:
         print(f"Wrote {GUILD_PATH} ({len(guilds)} guilds)")
     if failed:

@@ -2,6 +2,8 @@
 
 - global_leaderboard.json: top 100 by colors owned and by XP (Global tab)
 - user_directory.json: every player with public socials (Users tab)
+- user_guilds.json: every player's current guild and each guild's tag (Users tab
+  and the player popup)
 
 fetch_users.py and update_data.py write these automatically. To rebuild them
 from an existing raw dump, with no API calls:
@@ -18,6 +20,7 @@ from tempfile import NamedTemporaryFile
 
 GLOBAL_PATH = Path("global_leaderboard.json")
 DIRECTORY_PATH = Path("user_directory.json")
+USER_GUILDS_PATH = Path("user_guilds.json")
 DEFAULT_RAW = "scripts/users.json"
 TOP_N = 100
 # Column order of each user_directory.json row; app.js reads rows by these names.
@@ -79,8 +82,48 @@ def write_json(path, data):
             temp_path.unlink(missing_ok=True)
 
 
+def write_user_guilds(members, tags, updated):
+    """members is {player ID: guild name}; tags is {guild name: tag HTML}.
+
+    A tag is whatever HTML the guild's owner wrote. It is stored as is, so
+    anything that shows it has to isolate it (see guildTagFrame in app.js).
+    """
+    names = sorted(set(members.values()), key=str.casefold)
+    index = {name: i for i, name in enumerate(names)}
+    write_json(
+        USER_GUILDS_PATH,
+        {
+            "lastUpdated": updated,
+            "guilds": [{"n": name, "t": tags.get(name, "")} for name in names],
+            "users": {str(i): index[name] for i, name in sorted(members.items())},
+        },
+    )
+
+
+def apply_guilds(members, tags, profiles):
+    """Set each fetched player's current guild, or none, and that guild's tag."""
+    for p in profiles:
+        name = p.get("guildName")
+        if name:
+            members[p["id"]] = name
+            tags[name] = p.get("guildTag") or ""
+        else:
+            members.pop(p["id"], None)
+
+
+def refresh_user_guilds(profiles):
+    """Update user_guilds.json from a partial fetch; other players are kept."""
+    if not USER_GUILDS_PATH.exists():
+        return
+    data = json.loads(USER_GUILDS_PATH.read_text(encoding="utf-8"))
+    tags = {guild["n"]: guild["t"] for guild in data["guilds"]}
+    members = {int(i): data["guilds"][g]["n"] for i, g in data["users"].items()}
+    apply_guilds(members, tags, profiles)
+    write_user_guilds(members, tags, data["lastUpdated"])
+
+
 def write_global(profiles, captured_at=None):
-    """Write both files. Call only with a full scan of all players."""
+    """Write the three files. Call only with a full scan of all players."""
     colors = rank(profiles, count_colors, "c")
     xp = rank(profiles, lambda p: p.get("experience") or 0, "e")
     if not colors or not xp:
@@ -98,6 +141,9 @@ def write_global(profiles, captured_at=None):
         DIRECTORY_PATH,
         {"lastUpdated": updated, "fields": list(DIRECTORY_FIELDS), "users": rows},
     )
+    members, tags = {}, {}
+    apply_guilds(members, tags, profiles)
+    write_user_guilds(members, tags, updated)
 
 
 def main():
@@ -105,7 +151,7 @@ def main():
     with open(path, encoding="utf-8") as f:
         profiles = json.load(f)
     write_global(profiles, dump_time(path))
-    print(f"Wrote {GLOBAL_PATH} and {DIRECTORY_PATH} ({len(profiles)} players)")
+    print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH} and {USER_GUILDS_PATH} ({len(profiles)} players)")
 
 
 if __name__ == "__main__":

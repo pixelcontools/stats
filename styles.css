@@ -699,6 +699,17 @@ table tbody tr:nth-child(3) td:first-child { color: #c47b4a; }
     text-align: center;
 }
 
+#modalUserInfo .joined-ago { display: inline; }
+
+.guild-tag-frame {
+    display: block;
+    width: 100%;
+    height: 90px;
+    margin-top: 6px;
+    border: 0;
+    pointer-events: none;
+}
+
 /* === STATE MESSAGES === */
 .loading {
     text-align: center;
@@ -888,8 +899,9 @@ input[type="checkbox"] {
     font-size: inherit;
     font-weight: 600;
 }
-#userTable td { overflow-wrap: anywhere; }
-#userTable td:nth-child(n+2):nth-child(-n+5) { white-space: nowrap; overflow-wrap: normal; }
+#userTable th, #userTable td { padding-left: 12px; padding-right: 12px; }
+#userTable td { overflow-wrap: break-word; }
+#userTable td:nth-child(n+3):nth-child(-n+6) { white-space: nowrap; overflow-wrap: normal; }
 #userTable a, .copy-cell { color: var(--accent); }
 #userTable a { text-decoration: none; }
 #userTable a:hover, .copy-cell:hover { text-decoration: underline; }
@@ -900,7 +912,7 @@ input[type="checkbox"] {
     font: inherit;
     text-align: left;
     cursor: pointer;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 .user-pager {
     display: flex;

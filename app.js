@@ -178,32 +178,123 @@ function setupUserModal() {
 
     // Add click handlers for all user names
     document.addEventListener('click', (e) => {
-        if (e.target.classList.contains('user-name')) {
-            const userId = parseInt(e.target.dataset.userId);
-            showUserModal(userId);
-        }
+        const name = e.target.closest('.user-name');
+        if (name) showUserModal(parseInt(name.dataset.userId));
     });
 }
 
-function showUserModal(userId) {
-    const user = processedData.users.find(u => u.id === userId);
-    if (!user) return;
+// The popup for any player. Tracked members come from the PIXELCONS data,
+// everyone else from the user directory.
+let modalRequest = 0;
 
+async function showUserModal(userId) {
     const modal = document.getElementById('userModal');
     const modalContent = document.getElementById('modalUserInfo');
+    const member = processedData.users.find(u => u.id === userId);
+    const request = ++modalRequest;
 
-    modalContent.innerHTML = `
-        <h2>${formatUsername(user)}</h2>
-        <p><strong>Level:</strong> ${user.level}</p>
-        <p><strong>Total XP:</strong> ${user.experience.toLocaleString()}</p>
-        <p><strong>Colors Owned:</strong> ${user.colors.length}</p>
-        <div class="guild-tag">
-            <strong>Guild Tag:</strong><br>
-            💛<span style="display: inline-block; background: linear-gradient(135deg, rgba(213, 45, 0, 1), rgba(239, 118, 39, 1), rgba(255, 255, 255, 1), rgba(209, 98, 164, 1), rgba(181, 86, 144, 1)); box-shadow: 0 0 10px rgba(0, 0, 0, 0.4); font-family: &quot;Press Start 2P&quot;, &quot;Courier New&quot;, monospace; font-size: 24px; font-weight: bold; font-style: italic; letter-spacing: 2px; text-shadow: 3px 3px 4px rgba(0, 0, 0, 0.6); padding: 10px 14px; border-radius: 6px"><span style="color: rgba(25, 130, 196, 1)">PI</span><span style="color: rgba(231, 29, 54, 1)">XEL</span><span style="color: rgba(25, 130, 196, 1)">CONS</span></span>💙
-        </div>
-    `;
-
+    modalContent.innerHTML = '<p>Loading…</p>';
     modal.classList.add('show');
+    if (!member) openUserDirectory();
+    const [guilds] = await Promise.all([loadUserGuilds(), member ? null : userDirectory]);
+    if (request !== modalRequest) return; // another name was clicked meanwhile
+
+    const listed = member ? null : directoryUsers.find(u => u.id === userId);
+    if (!member && !listed) {
+        modalContent.innerHTML = '<p>Player data is not available right now.</p>';
+        return;
+    }
+    const guild = guildOf(guilds, userId);
+    const facts = [
+        ['Level', member ? member.level : listed.level],
+        ['Total XP', (member ? member.experience : listed.xp).toLocaleString()]
+    ];
+    if (member) facts.push(['Colors Owned', member.colors.length]);
+    else if (listed.joined) facts.push(['Joined', joinedCell(listed.joined)]);
+    facts.push(['Guild', !guilds ? 'Not available' : guild ? escapeHtml(guild.n) : 'None']);
+    // Once PIXELCONS, always counted as PIXELCONS, whatever guild they are in now
+    if (member && guilds && guild?.n !== guildOf(guilds, PIXELCONS_LEADER_ID)?.n) {
+        facts.push(['PIXELCONS', '💛💙 Past member, still counted']);
+    }
+
+    modalContent.innerHTML = `<h2>${escapeHtml(member ? formatUsername(member) : `${listed.name}#${listed.id}`)}</h2>`
+        + facts.map(([label, value]) => `<p><strong>${label}:</strong> ${value}</p>`).join('');
+    if (guild?.t) {
+        const box = document.createElement('div');
+        box.className = 'guild-tag';
+        box.innerHTML = '<strong>Guild Tag:</strong>';
+        modalContent.append(box);
+        box.append(guildTagFrame(guild.t));
+    }
+}
+
+// GUILD TAGS
+// user_guilds.json: {guilds: [{n: name, t: tag HTML}], users: {id: index into guilds}}
+const PIXELCONS_LEADER_ID = 1607;
+let userGuilds = null; // promise, so the file is fetched once
+
+function loadUserGuilds() {
+    if (!userGuilds) {
+        userGuilds = fetch('user_guilds.json', { cache: 'no-cache' })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .catch(error => {
+                console.error('Error loading guild tags:', error);
+                userGuilds = null; // try again next time
+                return null;
+            });
+    }
+    return userGuilds;
+}
+
+function guildOf(data, userId) {
+    const index = data?.users[userId];
+    return index === undefined ? null : data.guilds[index];
+}
+
+// A guild tag is HTML written by a guild's owner, so never put it in this page.
+// It is drawn in a frame that cannot run scripts or follow links, and that loads
+// nothing but embedded images and the one image host a real tag uses.
+const TAG_FRAME_HEAD = '<!doctype html><meta charset="utf-8">'
+    + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+    + 'style-src \'unsafe-inline\'; img-src data: https://files.catbox.moe">'
+    + '<meta name="referrer" content="no-referrer">'
+    + '<style>html,body{margin:0;overflow:hidden}'
+    + 'body{padding:14px 8px;text-align:center;color:#e8ecf2;font-family:Arial,sans-serif}'
+    + '#tag{display:inline-block}'
+    // the one GeoPixels animation that tags use
+    + '@keyframes maplibregl-user-location-dot-pulse{0%{transform:scale(1);opacity:1}'
+    + '70%{transform:scale(3);opacity:0}to{transform:scale(1);opacity:0}}</style>';
+
+function guildTagFrame(tagHtml) {
+    const parsed = new DOMParser().parseFromString(tagHtml, 'text/html'); // nothing runs or loads here
+    parsed.querySelectorAll('script, link, meta, base, iframe, frame, object, embed, form')
+        .forEach(node => node.remove());
+    parsed.querySelectorAll('a, area').forEach(node => node.removeAttribute('href'));
+
+    const frame = document.createElement('iframe');
+    frame.className = 'guild-tag-frame';
+    frame.title = 'Guild tag';
+    frame.tabIndex = -1;
+    // allow-same-origin only lets this page measure the frame; scripts stay off
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.addEventListener('load', () => fitTagFrame(frame));
+    frame.srcdoc = `${TAG_FRAME_HEAD}<body><div id="tag">${parsed.head.innerHTML}${parsed.body.innerHTML}</div>`;
+    return frame;
+}
+
+// Shrink a wide tag to the popup and size the frame to it
+function fitTagFrame(frame) {
+    const tag = frame.contentDocument?.getElementById('tag');
+    if (!tag) return;
+    const room = frame.clientWidth - 16;
+    if (tag.scrollWidth > room) tag.style.zoom = room / tag.scrollWidth;
+    // A tag drawn only with shadows has no size to measure, so give it a fixed box
+    const height = tag.getBoundingClientRect().height < 2 ? 180
+        : frame.contentDocument.body.getBoundingClientRect().height;
+    frame.style.height = `${Math.min(220, Math.ceil(height))}px`;
 }
 
 // TOP 500 TAB
@@ -901,11 +992,12 @@ function formatAsOf(timestamp) {
         + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Name#ID; tracked members get a badge and open the profile popup
+// Name#ID that opens the player's popup; tracked members get a badge
 function playerLabel(id, name, memberIds, label = `${escapeHtml(name)}#${id}`) {
+    const link = `<span class="user-name" data-user-id="${id}">${label}</span>`;
     return memberIds.has(id)
-        ? `<span class="user-name" data-user-id="${id}">${label}</span> <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
-        : label;
+        ? `${link} <span class="event-member-badge" title="Tracked PIXELCONS member">💛💙</span>`
+        : link;
 }
 
 // Rows for compact {i, n, g, l, <scoreKey>} entries; tracked members are highlighted and clickable
@@ -1012,13 +1104,17 @@ function openUserDirectory() {
 
 async function loadUserDirectory() {
     try {
-        const response = await fetch('user_directory.json', { cache: 'no-cache' });
+        const [response, guilds] = await Promise.all([
+            fetch('user_directory.json', { cache: 'no-cache' }),
+            loadUserGuilds()
+        ]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         directoryUsers = data.users.map(row => {
             const user = Object.fromEntries(data.fields.map((field, i) => [field, row[i]]));
             user.searchName = normalizeName(user.name);
             user.joined = joinDay(user.joined);
+            user.guild = guildOf(guilds, user.id)?.n || '';
             return user;
         });
         directoryAsOf = formatAsOf(data.lastUpdated);
@@ -1222,6 +1318,7 @@ function renderUserRow(user, memberIds) {
     return `
         <tr>
             <td>${playerLabel(user.id, user.name, memberIds, name)}</td>
+            <td>${user.guild ? escapeHtml(user.guild) : none}</td>
             <td>${copyable(String(user.id), 'Copy user ID')}</td>
             <td>${user.level}</td>
             <td>${user.xp.toLocaleString()}</td>
