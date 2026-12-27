@@ -21,6 +21,10 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 ### 🌐 Global
 - Top 100 of all GeoPixels players by colors owned and by XP
 
+### 🏰 Guilds
+- Every guild, ranked by guild XP or member count
+- Built by `scripts/guild_data.py` on every full scan from GeoPixels' public guild search. Guilds left out of that search show their member count only, and GeoPixels publishes no guild creation date
+
 ### 👥 Users
 - Every GeoPixels player with level, XP, join date and public socials, with fuzzy name search
 - Sort by XP, level, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page

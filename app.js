@@ -123,10 +123,11 @@ function initializeApp() {
     initRankings();
     loadEventLeaderboard();
     loadGlobalLeaderboards();
+    loadGuildLeaderboard();
 }
 
 // Tab switching with hash routing
-const VALID_TABS = ['top500', 'partners', 'rankings', 'global', 'users', 'events'];
+const VALID_TABS = ['top500', 'partners', 'rankings', 'global', 'guilds', 'users', 'events'];
 const DEFAULT_TAB = 'rankings';
 
 function activateTab(tabId) {
@@ -942,6 +943,60 @@ async function loadGlobalLeaderboards() {
         console.error('Error loading global leaderboards:', error);
         colorsMeta.textContent = xpMeta.textContent = 'Global data is not available right now.';
     }
+}
+
+// GUILDS TAB
+// Rows are {n: name, m: members, c: member limit, x: guild XP, p: PIXELCONS}.
+// Guilds GeoPixels leaves out of guild search have no c or x.
+let guildData = null;
+let guildSort = 'x';
+
+async function loadGuildLeaderboard() {
+    const meta = document.getElementById('guildMeta');
+    try {
+        const response = await fetch('guild_leaderboard.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        guildData = await response.json();
+        renderGuildLeaderboard();
+    } catch (error) {
+        console.error('Error loading guild leaderboard:', error);
+        meta.textContent = 'Guild data is not available right now.';
+        return;
+    }
+    document.querySelectorAll('[data-guild-sort]').forEach(button => {
+        button.addEventListener('click', () => {
+            guildSort = button.dataset.guildSort;
+            document.querySelectorAll('[data-guild-sort]').forEach(other => {
+                other.classList.toggle('active', other === button);
+                other.setAttribute('aria-pressed', String(other === button));
+            });
+            renderGuildLeaderboard();
+        });
+    });
+}
+
+function renderGuildLeaderboard() {
+    const tieBreak = guildSort === 'x' ? 'm' : 'x';
+    const value = (guild, key) => guild[key] ?? -1; // unpublished XP sorts last
+    const guilds = [...guildData.guilds].sort((a, b) =>
+        value(b, guildSort) - value(a, guildSort)
+        || value(b, tieBreak) - value(a, tieBreak)
+        || a.n.localeCompare(b.n));
+
+    const parts = [`${guilds.length.toLocaleString()} guilds`, formatAsOf(guildData.lastUpdated)];
+    const unlisted = guilds.filter(guild => guild.x === null).length;
+    if (unlisted) parts.push(`GeoPixels publishes no XP for ${unlisted} of them`);
+    document.getElementById('guildMeta').textContent = parts.join(' · ');
+
+    const none = '<span class="event-no-guild">—</span>';
+    document.querySelector('#guildTable tbody').innerHTML = guilds.map((guild, index) => `
+        <tr${guild.p ? ' class="event-member-row"' : ''}>
+            <td>${guild[guildSort] === null ? none : index + 1}</td>
+            <td>${escapeHtml(guild.n)}${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
+            <td>${guild.m.toLocaleString()}${guild.c ? `<span class="guild-limit"> / ${guild.c.toLocaleString()}</span>` : ''}</td>
+            <td>${guild.x === null ? none : guild.x.toLocaleString()}</td>
+        </tr>
+    `).join('');
 }
 
 // USERS TAB

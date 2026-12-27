@@ -31,6 +31,7 @@ jobs:
           cp userdata_pixelcons.json docs/userdata_pixelcons.json
           cp event_leaderboard.json docs/event_leaderboard.json
           cp global_leaderboard.json docs/global_leaderboard.json
+          cp guild_leaderboard.json docs/guild_leaderboard.json
           cp user_directory.json docs/user_directory.json
           cp index.html docs/index.html
           cp styles.css docs/styles.css

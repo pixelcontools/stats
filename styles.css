@@ -791,6 +791,18 @@ input[type="checkbox"] {
     color: var(--text-dim);
 }
 
+/* ── Guilds tab ─────────────────────────────────────────── */
+#guildTable td:nth-child(2) { overflow-wrap: anywhere; }
+#guildTable td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guild-limit { color: var(--text-dim); }
+
+@media (max-width: 700px) {
+    #guildTable th, #guildTable td { padding: 10px 6px; }
+    #guildTable th { letter-spacing: 0.02em; }
+    #guildTable td:first-child { width: 34px; }
+    .guild-limit { display: none; }
+}
+
 /* ── Users tab ──────────────────────────────────────────── */
 .user-search {
     width: 100%;
