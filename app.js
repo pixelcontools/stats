@@ -121,7 +121,7 @@ function initializeApp() {
     initTop500();
     initTopPartners();
     initRankings();
-    loadEventLeaderboard();
+    loadEventLeaderboards();
     loadGuildLeaderboard();
 }
 
@@ -964,31 +964,49 @@ function escapeHtml(text) {
     }[ch]));
 }
 
-async function loadEventLeaderboard() {
-    const meta = document.getElementById('eventMeta');
-    const tbody = document.querySelector('#eventTable tbody');
-    try {
-        const response = await fetch('event_leaderboard.json', { cache: 'no-cache' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        renderEventLeaderboard(data);
-    } catch (error) {
-        console.error('Error loading event leaderboard:', error);
-        meta.textContent = 'Event data is not available yet.';
-        tbody.innerHTML = '';
-    }
+// One section per event, newest first. A new event gets its own data file, named
+// here and in EVENT_PATH in scripts/event_data.py, so earlier tables are kept.
+const EVENTS = [
+    { name: 'Christmas 2026', file: 'event_leaderboard.json' }
+];
+
+// One collapsible section per event; the newest starts open
+function loadEventLeaderboards() {
+    const list = document.getElementById('eventList');
+    EVENTS.forEach((event, index) => {
+        const section = document.createElement('details');
+        section.className = 'event-section';
+        section.open = index === 0;
+        section.innerHTML = `
+            <summary>${escapeHtml(event.name)}</summary>
+            <p class="event-meta">Loading event data…</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="${escapeHtml(event.name)} leaderboard">
+                <table class="global-table">
+                    <thead><tr><th>Rank</th><th>User</th><th>Guild</th><th>Level</th><th>Event Pixels</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>`;
+        list.append(section);
+        loadEventLeaderboard(event, section);
+    });
 }
 
-function renderEventLeaderboard(data) {
-    const meta = document.getElementById('eventMeta');
-    const tbody = document.querySelector('#eventTable tbody');
-    const entries = data.entries || [];
-
-    const parts = [`Top ${entries.length} players by event pixels`];
-    if (data.participants) parts.push(`${data.participants.toLocaleString()} players with event pixels`);
-    if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
-    meta.textContent = parts.join(' · ');
-    tbody.innerHTML = renderPlayerRows(entries, 'p');
+async function loadEventLeaderboard(event, section) {
+    const meta = section.querySelector('.event-meta');
+    try {
+        const response = await fetch(event.file, { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const entries = data.entries || [];
+        const parts = [`Top ${entries.length} players by event pixels`];
+        if (data.participants) parts.push(`${data.participants.toLocaleString()} players with event pixels`);
+        if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
+        meta.textContent = parts.join(' · ');
+        section.querySelector('tbody').innerHTML = renderPlayerRows(entries, 'p');
+    } catch (error) {
+        console.error(`Error loading ${event.name} leaderboard:`, error);
+        meta.textContent = 'Event data is not available yet.';
+    }
 }
 
 // ALL-PLAYER LEADERBOARDS (events, global)
@@ -1024,8 +1042,9 @@ function renderPlayerRows(entries, scoreKey) {
 }
 
 // GUILDS TAB
-// Rows are {n: name, m: members, c: member limit, x: guild XP, p: PIXELCONS}.
-// Guilds GeoPixels leaves out of guild search have no c or x.
+// Rows are {n: name, m: members, c: member limit, x: guild XP, j: join setting,
+// o: owner IDs, p: PIXELCONS}. Guilds GeoPixels leaves out of guild search have
+// no c, x or j.
 let guildData = null;
 let guildSort = 'x';
 
@@ -1046,6 +1065,10 @@ async function loadGuildLeaderboard() {
         renderGuildLeaderboard();
     });
     guildSort = select.value; // the browser may restore an earlier pick
+    document.querySelector('#guildTable tbody').addEventListener('click', event => {
+        const row = event.target.closest('tr[data-guild]');
+        if (row) showGuildModal(row.dataset.guild);
+    });
     renderGuildLeaderboard();
 }
 
@@ -1064,13 +1087,86 @@ function renderGuildLeaderboard() {
 
     const none = '<span class="event-no-guild">—</span>';
     document.querySelector('#guildTable tbody').innerHTML = guilds.map((guild, index) => `
-        <tr${guild.p ? ' class="event-member-row"' : ''}>
+        <tr data-guild="${escapeHtml(guild.n)}"${guild.p ? ' class="event-member-row"' : ''}>
             <td>${guild[guildSort] === null ? none : index + 1}</td>
-            <td>${escapeHtml(guild.n)}${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
+            <td><button type="button" class="guild-name">${escapeHtml(guild.n)}</button>${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
             <td>${guild.m.toLocaleString()}${guild.c ? `<span class="guild-limit"> / ${guild.c.toLocaleString()}</span>` : ''}</td>
             <td>${guild.x === null ? none : guild.x.toLocaleString()}</td>
         </tr>
     `).join('');
+}
+
+// GUILD POPUP: what guild_leaderboard.json holds about a guild, then its tag,
+// owner and current members once those files have loaded
+const JOIN_SETTINGS = ['Closed', 'Apply to join', 'Open to anyone']; // GeoPixels' 0, 1, 2
+
+async function showGuildModal(name) {
+    const guild = guildData.guilds.find(g => g.n === name);
+    if (!guild) return;
+    const modal = document.getElementById('userModal');
+    const modalContent = document.getElementById('modalUserInfo');
+    const request = ++modalRequest;
+
+    const facts = [
+        ['Rank by XP', guild.x === null ? 'Not ranked' : 1 + guildData.guilds.filter(other => other.x > guild.x).length],
+        ['Guild XP', guild.x === null ? 'Not published' : guild.x.toLocaleString()],
+        ['Members', guild.m.toLocaleString() + (guild.c ? ` / ${guild.c.toLocaleString()}` : '')]
+    ];
+    if (JOIN_SETTINGS[guild.j]) facts.push(['Joining', JOIN_SETTINGS[guild.j]]);
+
+    modalContent.innerHTML = `<h2>${escapeHtml(guild.n)}${guild.p ? ' 💛💙' : ''}</h2>`
+        + facts.map(([label, value]) => `<p><strong>${label}:</strong> ${value}</p>`).join('')
+        + '<p class="guild-owners" hidden></p>'
+        + (guild.x === null ? '<p>GeoPixels leaves this guild out of its guild search, so it publishes no XP or join setting for it.</p>' : '')
+        + '<div class="guild-members"><p>Loading members…</p></div>';
+    modalContent.scrollTop = 0;
+    modal.classList.add('show');
+
+    openUserDirectory();
+    const [guilds] = await Promise.all([loadUserGuilds(), userDirectory]);
+    if (request !== modalRequest) return; // something else was clicked meanwhile
+
+    const list = modalContent.querySelector('.guild-members');
+    const tag = guilds?.guilds.find(g => g.n === guild.n)?.t;
+    if (tag) {
+        const box = document.createElement('div');
+        box.className = 'guild-tag';
+        box.innerHTML = '<strong>Guild Tag:</strong>';
+        list.before(box);
+        box.append(guildTagFrame(tag));
+    }
+
+    const members = directoryUsers.filter(user => user.guild === guild.n); // in XP order
+    if (!members.length) {
+        list.innerHTML = '<p>The member list is not available right now.</p>';
+        return;
+    }
+    const memberIds = new Set(processedData.users.map(u => u.id));
+    const label = user => playerLabel(user.id, user.name, memberIds, escapeHtml(user.name || '(no name)'));
+
+    const owners = members.filter(user => guild.o?.includes(user.id));
+    if (owners.length) {
+        const line = modalContent.querySelector('.guild-owners');
+        line.innerHTML = `<strong>${owners.length === 1 ? 'Owner' : 'Owners'}:</strong> ${owners.map(label).join(', ')}`;
+        line.hidden = false;
+    }
+
+    list.innerHTML = `
+        <h3>Members</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Guild members">
+            <table>
+                <thead><tr><th>#</th><th>User</th><th>Level</th><th>XP</th><th>Colors</th></tr></thead>
+                <tbody>${members.map((user, index) => `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${label(user)}</td>
+                        <td>${user.level}</td>
+                        <td>${user.xp.toLocaleString()}</td>
+                        <td>${user.colors?.toLocaleString() ?? '<span class="event-no-guild">—</span>'}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        </div>`;
 }
 
 // GLOBAL RANKINGS PAGE (tab id 'users', which old links use)

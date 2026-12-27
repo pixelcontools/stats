@@ -30,11 +30,13 @@ The top of the site has two expandable sections. **Pixelcons** holds Top 500, My
 
 ### 🏰 Guilds
 - Every guild, ranked by guild XP or member count
+- Click a guild for its rank, XP, member count, join setting, owner, tag and member list. Guild messages are not published
 - Built by `scripts/guild_data.py` on every full scan from GeoPixels' public guild search. Guilds left out of that search show their member count only, and GeoPixels publishes no guild creation date
 
 ### 🎉 Events
-- **Event Leaderboard**: Top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted
+- **Event Leaderboard**: one section per event, starting with Christmas 2026: the top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted
 - Refresh with `python scripts/fetch_events.py`
+- For a new event, point `EVENT_PATH` in `scripts/event_data.py` at a new `event_<name>.json` and add it to `EVENTS` in `app.js`, so earlier tables are kept
 
 ### 👤 User Details
 - Click any username to see their profile

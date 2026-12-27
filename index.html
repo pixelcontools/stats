@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=16">
+    <link rel="stylesheet" href="styles.css?v=17">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -265,19 +265,7 @@
             <div id="events" class="tab-content">
                 <div class="ranking-section">
                     <h2>Event Leaderboard</h2>
-                    <p id="eventMeta" class="event-meta">Loading event data…</p>
-                    <table id="eventTable" class="global-table">
-                        <thead>
-                            <tr>
-                                <th>Rank</th>
-                                <th>User</th>
-                                <th>Guild</th>
-                                <th>Level</th>
-                                <th>Event Pixels</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
+                    <div id="eventList"></div>
                 </div>
             </div>
         </main>
@@ -291,6 +279,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=17"></script>
+    <script src="app.js?v=18"></script>
 </body>
 </html>

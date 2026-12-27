@@ -36,9 +36,12 @@ def fetch_guilds():
 
 
 def build_guilds(listed, profiles):
-    """One row per guild: n=name, m=members, c=member limit, x=guild XP, p=PIXELCONS.
+    """One row per guild: n=name, m=members, c=member limit, x=guild XP, j=join
+    setting (0 closed, 1 apply, 2 open), o=owner IDs, p=PIXELCONS. Guild messages
+    are free text written by owners and are deliberately not published.
 
-    Unlisted guilds have c and x set to None. Rows are ordered by XP, then members.
+    Unlisted guilds have c and x set to None and no j. Rows are ordered by XP,
+    then members.
     """
     rows = [
         {
@@ -46,6 +49,7 @@ def build_guilds(listed, profiles):
             "m": int(guild["MemberCount"]),
             "c": int(guild["MaxMembers"]),
             "x": int(guild["Experience"]),
+            "j": int(guild["Acceptance"]),
         }
         for guild in listed
     ]
@@ -53,7 +57,13 @@ def build_guilds(listed, profiles):
     counts = Counter(p["guildName"] for p in profiles if p.get("guildName"))
     rows += [{"n": n, "m": m, "c": None, "x": None} for n, m in counts.items() if n not in names]
     ours = next((p.get("guildName") for p in profiles if p["id"] == PIXELCONS_LEADER_ID), None)
+    owners = {}
+    for p in profiles:
+        if p.get("isGuildOwner") and p.get("guildName"):
+            owners.setdefault(p["guildName"], []).append(p["id"])
     for row in rows:
+        if row["n"] in owners:
+            row["o"] = sorted(owners[row["n"]])
         if row["n"] == ours:
             row["p"] = True
     rows.sort(key=lambda r: (r["x"] is None, -(r["x"] or 0), -r["m"], r["n"].casefold()))

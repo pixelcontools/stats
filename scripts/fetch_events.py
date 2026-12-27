@@ -126,6 +126,8 @@ def main():
         raise SystemExit("No profiles fetched. The leaderboard was not updated.")
 
     data = write_leaderboard(profiles, scanned_through)
+    if data is None:
+        raise SystemExit(1)
     top = data["entries"][0]
     print("-" * 60)
     print(f"Profiles found: {data['profilesFound']} | highest ID: {data['maxIdFound']}")

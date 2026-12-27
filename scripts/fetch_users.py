@@ -123,7 +123,8 @@ def main():
     print(f"Total users fetched: {len(all_users)}")
     print(f"New PIXELCONS members tracked: {len(roster) - previous_count}")
     print(f"Wrote {ROSTER_PATH} ({len(roster)} tracked users)")
-    print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
+    if events:
+        print(f"Wrote {EVENT_PATH} ({len(events['entries'])} entries, highest ID {events['maxIdFound']})")
     print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH}, {USER_COLORS_PATH} and {USER_GUILDS_PATH} ({len(all_users)} players)")
     if guilds:
         print(f"Wrote {GUILD_PATH} ({len(guilds)} guilds)")

@@ -667,6 +667,10 @@ table tbody tr:nth-child(3) td:first-child { color: #c47b4a; }
     padding: 32px;
     width: 90%;
     max-width: 500px;
+    max-height: 90vh;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
     box-shadow: var(--shadow-lg);
     position: relative;
     color: var(--text);
@@ -686,7 +690,16 @@ table tbody tr:nth-child(3) td:first-child { color: #c47b4a; }
 
 .close:hover { color: var(--text); }
 
+/* A long popup scrolls inside, so the close button stays put */
+#modalUserInfo { overflow-y: auto; min-height: 0; }
+#modalUserInfo p .user-name { cursor: pointer; color: var(--link); font-weight: 600; }
+#modalUserInfo p .user-name:hover { text-decoration: underline; }
+#modalUserInfo h3 { margin: 18px 0 8px; font-size: 0.95rem; }
+#modalUserInfo th, #modalUserInfo td { padding: 8px 10px; white-space: nowrap; }
+#modalUserInfo td:first-child, #modalUserInfo th:first-child { width: auto; }
+
 #modalUserInfo h2 {
+    overflow-wrap: anywhere;
     color: var(--text);
     font-size: 1.15rem;
     font-weight: 700;
@@ -819,6 +832,27 @@ input[type="checkbox"] {
 #guildTable td:nth-child(2) { overflow-wrap: anywhere; font-size: inherit; font-weight: 600; }
 #guildTable td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .guild-limit { color: var(--text-dim); }
+#guildTable tbody tr { cursor: pointer; }
+.guild-name {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--link);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.guild-name:hover { text-decoration: underline; }
+
+/* ── Event sections ─────────────────────────────────────── */
+.event-section { margin-bottom: 20px; }
+.event-section summary {
+    width: fit-content;
+    margin-bottom: 14px;
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
 
 /* ── Wide tables scroll sideways inside their own frame ─── */
 .table-scroll {
@@ -956,10 +990,9 @@ input[type="checkbox"] {
 
 /* Phones */
 @media (max-width: 700px) {
-    /* Keep the score on screen by dropping Guild and Level */
-    .global-table th:nth-child(3), .global-table td:nth-child(3),
-    .global-table th:nth-child(4), .global-table td:nth-child(4) { display: none; }
-    .global-table td:nth-child(2) { overflow-wrap: anywhere; }
+    /* Popups hold tables, so give them the width */
+    .modal-content { width: 94%; padding: 24px 16px; }
+    .close { right: 14px; }
 
     /* Page number on its own line above the buttons */
     .user-pager label { order: -1; flex-basis: 100%; text-align: center; }

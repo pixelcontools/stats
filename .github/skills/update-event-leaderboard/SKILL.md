@@ -26,9 +26,22 @@ The user asked for this skill to push without a separate confirmation. Pushing i
 - Scripts: `scripts/fetch_events.py` (scan, ~75 min for 25k IDs at 50/batch + 6s pause) and
   `scripts/event_data.py` (shared builder). `scripts/fetch_users.py` (full PIXELCONS scan, also 25k)
   writes the same leaderboard as a by-product, so after a full stats scan the event data is already fresh.
-- Deploy: `.github/workflows/deploy.yml` copies `event_leaderboard.json` into `docs/` on every push to `main`.
-- `app.js` loads `event_leaderboard.json` with `cache: 'no-cache'`; PIXELCONS members in the top 100
+- Deploy: `.github/workflows/deploy.yml` copies every `event_*.json` into `docs/` on every push to `main`.
+- `app.js` loads each file in `EVENTS` with `cache: 'no-cache'`; PIXELCONS members in the top 100
   are highlighted and clickable.
+
+## Starting a new event
+
+Each event keeps its own file, so finished tables stay on the page. `event_leaderboard.json` is
+Christmas 2026. When a new event starts, before the first scan:
+
+1. In `scripts/event_data.py`, point `EVENT_PATH` at a new `event_<name>.json`.
+2. In `app.js`, add `{ name: '<Event name>', file: 'event_<name>.json' }` at the top of `EVENTS`,
+   and bump the `app.js?v=` number in `index.html`.
+3. Commit the new file with those changes. The deploy copies every `event_*.json`.
+
+Use the new file name wherever the steps below say `event_leaderboard.json`. If a scan's scores are
+far lower than the current file's (a reset or a new event), nothing is written and a warning says so.
 
 ## Procedure
 
@@ -102,8 +115,8 @@ cd "$HOME/Documents/GitHub/stats" && python -m http.server 8000
 
 With the built-in browser (`mcp__Claude_Browser__*`):
 1. Navigate to `http://localhost:8000/#events`.
-2. `get_page_text` / `read_page`: the Events tab is active, `#eventMeta` shows the new date, the
-   table has the expected row count, row 1 matches Step 3.
+2. `get_page_text` / `read_page`: the Events tab is active, the current event's section shows the
+   new date, its table has the expected row count, row 1 matches Step 3.
 3. `read_console_messages` with `onlyErrors: true`: no errors except a possible `favicon.ico` 404.
 4. Quick check that `#rankings` still renders.
 

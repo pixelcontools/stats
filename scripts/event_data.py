@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
+# The current event's table (Christmas 2026). For a new event, point this at a new
+# event_<name>.json and add it to EVENTS in app.js, so earlier tables are kept.
 EVENT_PATH = Path("event_leaderboard.json")
 TOP_N = 100
 
@@ -31,8 +33,28 @@ def build_leaderboard(profiles, top_n=TOP_N):
     ]
 
 
+def scores_reset(previous, entries, participants):
+    """True when the new numbers are so much lower that the event counters were reset."""
+    return (
+        not entries
+        or entries[0]["p"] < previous["entries"][0]["p"] / 2
+        or participants < previous["participants"] / 2
+    )
+
+
 def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
+    """Write the current event's table. Returns None, writing nothing, if scores reset."""
     entries = build_leaderboard(profiles, top_n)
+    participants = sum(1 for p in profiles if (p.get("eventPixels") or 0) > 0)
+    if EVENT_PATH.exists():
+        previous = json.loads(EVENT_PATH.read_text(encoding="utf-8"))
+        if previous["entries"] and scores_reset(previous, entries, participants):
+            print(
+                f"WARNING: {EVENT_PATH} was kept as it is: event scores are far lower than in "
+                "it, so that event has ended or a new one has started. For a new event, set "
+                "EVENT_PATH to a new file."
+            )
+            return None
     if not entries:
         raise SystemExit("No profiles with eventPixels > 0. The leaderboard was not updated.")
     data = {
@@ -40,7 +62,7 @@ def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
         "scannedThrough": scanned_through,
         "profilesFound": len(profiles),
         "maxIdFound": max(p["id"] for p in profiles),
-        "participants": sum(1 for p in profiles if (p.get("eventPixels") or 0) > 0),
+        "participants": participants,
         "entries": entries,
     }
     with NamedTemporaryFile(

@@ -29,7 +29,7 @@ jobs:
       - name: Copy Source Files
         run: |
           cp userdata_pixelcons.json docs/userdata_pixelcons.json
-          cp event_leaderboard.json docs/event_leaderboard.json
+          cp event_*.json docs/
           cp global_leaderboard.json docs/global_leaderboard.json
           cp guild_leaderboard.json docs/guild_leaderboard.json
           cp user_directory.json docs/user_directory.json
