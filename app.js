@@ -1222,12 +1222,16 @@ async function loadUserDirectory() {
         ]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
+        const tracked = new Set(processedData.users.map(u => u.id));
         directoryUsers = data.users.map(row => {
             const user = Object.fromEntries(data.fields.map((field, i) => [field, row[i]]));
             user.searchName = normalizeName(user.name);
             user.handles = [user.discord, user.x, user.reddit].map(normalizeHandle).filter(Boolean);
             user.joined = joinDay(user.joined);
             user.guild = guildOf(guilds, user.id)?.n || '';
+            // Searched by guild: the current one, and PIXELCONS for anyone ever tracked in it
+            user.guildNames = [user.guild, tracked.has(user.id) ? 'PIXELCONS' : '']
+                .map(normalizeName).filter(Boolean);
             user.colors = colors?.[user.id] ?? null;
             return user;
         });
@@ -1305,17 +1309,17 @@ function normalizeHandle(text) {
         .replace(/[@_.\-\/]/g, '');
 }
 
-// Lower is better, null is no match. Names match as above. Discord, X and Reddit
-// need the typed text in one piece, and rank just behind an equally good name.
+// Lower is better, null is no match. Names match as above. Discord, X, Reddit and
+// guild names need the typed text in one piece. A handle ranks just behind an
+// equally good name. All guild matches score alike, so members stay in XP order.
 function searchScore(user, query, handle) {
     let best = fuzzyScore(user.searchName, query);
-    if (!handle) return best;
-    for (const social of user.handles) {
+    const offer = score => { if (best === null || score < best) best = score; };
+    for (const social of handle ? user.handles : []) {
         const at = social.indexOf(handle);
-        if (at === -1) continue;
-        const score = (social === handle ? 0 : at === 0 ? 1 : 2) + 0.5;
-        if (best === null || score < best) best = score;
+        if (at !== -1) offer((social === handle ? 0 : at === 0 ? 1 : 2) + 0.5);
     }
+    if (user.guildNames.some(guild => guild.includes(query))) offer(2.9);
     return best;
 }
 
