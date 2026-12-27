@@ -4,6 +4,8 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 
 ## Features
 
+The top of the site has two expandable sections. **Pixelcons** holds Top 500, My Top Partners and Rankings. **Global** holds Rankings (all players, `#global`), Guilds, Users and Events.
+
 ### 📊 Top 500 Colors
 - **Graph View**: Line chart showing the top 500 most common colors by ownership count
 - **User View**: Interactive grid displaying which users own which colors
@@ -18,7 +20,7 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 - **Most Shared Colors**: Users with the highest cumulative shared colors
 - **Most Unique Colors**: Users with the most colors owned by no one else
 
-### 🌐 Global
+### 🌐 Global Rankings
 - Top 100 of all GeoPixels players by colors owned and by XP
 
 ### 🏰 Guilds

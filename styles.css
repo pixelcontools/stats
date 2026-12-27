@@ -106,38 +106,51 @@ header h1 {
     letter-spacing: 0.02em;
 }
 
-/* === NAV TABS === */
+/* === NAV SECTIONS === */
 .tabs {
-    display: flex;
     background: var(--bg-deep);
     border-bottom: 1px solid var(--border);
-    padding: 0 var(--gutter);
-    gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
 }
 
+.tab-group + .tab-group { border-top: 1px solid var(--border-subtle); }
+
+.tab-group summary {
+    padding: 12px var(--gutter);
+    cursor: pointer;
+    user-select: none;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.tab-group summary:hover { color: var(--text); }
+.tab-group:has(.tab-btn.active) summary { color: var(--text); }
+
+/* One row per page, indented under its section */
 .tab-btn {
-    white-space: nowrap;
-    flex-shrink: 0;
-    padding: 12px 20px;
+    display: block;
+    width: 100%;
+    padding: 10px var(--gutter) 10px calc(var(--gutter) + 28px);
     background: none;
     border: none;
-    border-bottom: 2px solid transparent;
+    border-left: 3px solid transparent;
     cursor: pointer;
+    text-align: left;
+    font: inherit;
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--text-muted);
-    transition: color 0.15s, border-color 0.15s;
-    margin-bottom: -1px;
-    letter-spacing: 0.01em;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 
-.tab-btn:hover { color: var(--text); }
+.tab-btn:hover { color: var(--text); background: var(--bg-panel); }
 
 .tab-btn.active {
     color: var(--accent);
-    border-bottom-color: var(--accent);
+    background: var(--accent-dim);
+    border-left-color: var(--accent);
 }
 
 /* === MAIN === */

@@ -134,8 +134,10 @@ function activateTab(tabId) {
     if (!VALID_TABS.includes(tabId)) tabId = DEFAULT_TAB;
     document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.tab === tabId);
-        // The tab bar scrolls sideways on phones
-        if (b.dataset.tab === tabId) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    // Open the section holding this page and close the other one
+    document.querySelectorAll('.tab-group').forEach(group => {
+        group.open = group.querySelector('.tab-btn.active') !== null;
     });
     document.querySelectorAll('.tab-content').forEach(c => {
         c.classList.toggle('active', c.id === tabId);
