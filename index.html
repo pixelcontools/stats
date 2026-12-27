@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=15">
+    <link rel="stylesheet" href="styles.css?v=16">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -24,9 +24,8 @@
             </details>
             <details class="tab-group">
                 <summary>Global</summary>
-                <button class="tab-btn" data-tab="global">Rankings</button>
+                <button class="tab-btn" data-tab="users">Rankings</button>
                 <button class="tab-btn" data-tab="guilds">Guilds</button>
-                <button class="tab-btn" data-tab="users">Users</button>
                 <button class="tab-btn" data-tab="events">Events</button>
             </details>
         </nav>
@@ -147,43 +146,6 @@
                 </div>
             </div>
 
-            <!-- Global Tab (all players) -->
-            <div id="global" class="tab-content">
-                <div class="ranking-section">
-                    <h2>Most Colors Owned</h2>
-                    <p id="globalColorsMeta" class="event-meta">Loading global data…</p>
-                    <table id="globalColorsTable" class="global-table">
-                        <thead>
-                            <tr>
-                                <th>Rank</th>
-                                <th>User</th>
-                                <th>Guild</th>
-                                <th>Level</th>
-                                <th>Colors Owned</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-
-                <div class="ranking-section">
-                    <h2>Most XP</h2>
-                    <p id="globalXpMeta" class="event-meta">Loading global data…</p>
-                    <table id="globalXpTable" class="global-table">
-                        <thead>
-                            <tr>
-                                <th>Rank</th>
-                                <th>User</th>
-                                <th>Guild</th>
-                                <th>Level</th>
-                                <th>Total XP</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </div>
-
             <!-- Guilds Tab -->
             <div id="guilds" class="tab-content">
                 <div class="ranking-section">
@@ -211,10 +173,10 @@
                 </div>
             </div>
 
-            <!-- Users Tab (all players) -->
+            <!-- Rankings Tab (all players) -->
             <div id="users" class="tab-content">
                 <div class="ranking-section">
-                    <h2>All Users</h2>
+                    <h2>Rankings</h2>
                     <div class="user-controls">
                         <input type="search" id="userSearch" class="user-search" placeholder="Search usernames…" aria-label="Search usernames" autocomplete="off" spellcheck="false">
                         <select id="userSort" class="user-sort" aria-label="Sort users">
@@ -223,6 +185,8 @@
                             <option value="xp-asc">XP: low to high</option>
                             <option value="level-desc">Level: high to low</option>
                             <option value="level-asc">Level: low to high</option>
+                            <option value="colors-desc">Colors: high to low</option>
+                            <option value="colors-asc">Colors: low to high</option>
                             <option value="joined-asc">Join date: oldest first</option>
                             <option value="joined-desc">Join date: newest first</option>
                             <option value="id-asc">ID: low to high</option>
@@ -271,11 +235,13 @@
                         <table id="userTable">
                             <thead>
                                 <tr>
+                                    <th>Rank</th>
                                     <th>User</th>
                                     <th>Guild</th>
                                     <th>ID</th>
                                     <th>Level</th>
                                     <th>XP</th>
+                                    <th>Colors Owned</th>
                                     <th>Joined</th>
                                     <th>Discord</th>
                                     <th>X / Twitter</th>
@@ -325,6 +291,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=15"></script>
+    <script src="app.js?v=16"></script>
 </body>
 </html>

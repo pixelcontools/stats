@@ -4,7 +4,7 @@ An interactive web application to visualize and analyze Pixelcon color ownership
 
 ## Features
 
-The top of the site has two expandable sections. **Pixelcons** holds Top 500, My Top Partners and Rankings. **Global** holds Rankings (all players, `#global`), Guilds, Users and Events.
+The top of the site has two expandable sections. **Pixelcons** holds Top 500, My Top Partners and Rankings. **Global** holds Rankings (all players, `#users`), Guilds and Events.
 
 ### 📊 Top 500 Colors
 - **Graph View**: Line chart showing the top 500 most common colors by ownership count
@@ -21,18 +21,16 @@ The top of the site has two expandable sections. **Pixelcons** holds Top 500, My
 - **Most Unique Colors**: Users with the most colors owned by no one else
 
 ### 🌐 Global Rankings
-- Top 100 of all GeoPixels players by colors owned and by XP
+- Every GeoPixels player with rank, guild, level, XP, colors owned, join date and public socials, with fuzzy name search
+- Click any player for their guild tag. Tags are owner-written HTML, so they are drawn in a sandboxed frame
+- Once tracked as a PIXELCONS member, a player stays counted after leaving the guild
+- Sort by XP, level, colors owned, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page
+- Ranks count all players and follow the XP, level or colors sort; equal scores share a rank
+- Built by `scripts/global_data.py` on every full scan
 
 ### 🏰 Guilds
 - Every guild, ranked by guild XP or member count
 - Built by `scripts/guild_data.py` on every full scan from GeoPixels' public guild search. Guilds left out of that search show their member count only, and GeoPixels publishes no guild creation date
-
-### 👥 Users
-- Every GeoPixels player with guild, level, XP, join date and public socials, with fuzzy name search
-- Click any player for their guild tag. Tags are owner-written HTML, so they are drawn in a sandboxed frame
-- Once tracked as a PIXELCONS member, a player stays counted after leaving the guild
-- Sort by XP, level, join date or ID in either direction, filter by ranges of each and by which socials a player has, 100 players per page
-- Built by `scripts/global_data.py` on every full scan
 
 ### 🎉 Events
 - **Event Leaderboard**: Top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted

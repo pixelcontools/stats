@@ -906,7 +906,12 @@ input[type="checkbox"] {
 .user-filter-socials input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .user-filter-note { margin-top: 10px; color: var(--text-muted); font-size: 0.8rem; }
 .joined-ago { display: block; color: var(--text-muted); font-size: 0.85em; }
-#userTable tbody td:first-child {
+/* Rank: medal colors follow the rank itself, not the row's position */
+#userTable tbody td:first-child { color: var(--text-dim); }
+#userTable tbody td.rank-1 { color: #fbbf24; }
+#userTable tbody td.rank-2 { color: #9ca3af; }
+#userTable tbody td.rank-3 { color: #c47b4a; }
+#userTable tbody td:nth-child(2) {
     width: auto;
     color: var(--text);
     font-size: inherit;
@@ -914,7 +919,7 @@ input[type="checkbox"] {
 }
 #userTable th, #userTable td { padding-left: 12px; padding-right: 12px; }
 #userTable td { overflow-wrap: break-word; }
-#userTable td:nth-child(n+3):nth-child(-n+6) { white-space: nowrap; overflow-wrap: normal; }
+#userTable td:first-child, #userTable td:nth-child(n+4):nth-child(-n+8) { white-space: nowrap; overflow-wrap: normal; }
 #userTable a, .copy-cell { color: var(--accent); }
 #userTable a { text-decoration: none; }
 #userTable a:hover, .copy-cell:hover { text-decoration: underline; }

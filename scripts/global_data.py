@@ -1,9 +1,10 @@
 """Build the all-player files for the stats site.
 
-- global_leaderboard.json: top 100 by colors owned and by XP (Global tab)
-- user_directory.json: every player with public socials (Users tab)
-- user_guilds.json: every player's current guild and each guild's tag (Users tab
-  and the player popup)
+- global_leaderboard.json: top 100 by colors owned and by XP (no page shows it now)
+- user_directory.json: every player with public socials (Global Rankings page)
+- user_colors.json: every player's number of colors owned (Global Rankings page)
+- user_guilds.json: every player's current guild and each guild's tag (Global
+  Rankings page and the player popup)
 
 fetch_users.py and update_data.py write these automatically. To rebuild them
 from an existing raw dump, with no API calls:
@@ -21,6 +22,7 @@ from tempfile import NamedTemporaryFile
 GLOBAL_PATH = Path("global_leaderboard.json")
 DIRECTORY_PATH = Path("user_directory.json")
 USER_GUILDS_PATH = Path("user_guilds.json")
+USER_COLORS_PATH = Path("user_colors.json")
 DEFAULT_RAW = "scripts/users.json"
 TOP_N = 100
 # Column order of each user_directory.json row; app.js reads rows by these names.
@@ -82,6 +84,24 @@ def write_json(path, data):
             temp_path.unlink(missing_ok=True)
 
 
+def write_user_colors(counts, updated):
+    """counts is {player ID: number of colors owned}."""
+    write_json(
+        USER_COLORS_PATH,
+        {"lastUpdated": updated, "counts": {str(i): n for i, n in sorted(counts.items())}},
+    )
+
+
+def refresh_user_colors(profiles):
+    """Update user_colors.json from a partial fetch; other players are kept."""
+    if not USER_COLORS_PATH.exists():
+        return
+    data = json.loads(USER_COLORS_PATH.read_text(encoding="utf-8"))
+    counts = {int(i): n for i, n in data["counts"].items()}
+    counts.update((p["id"], count_colors(p)) for p in profiles)
+    write_user_colors(counts, data["lastUpdated"])
+
+
 def write_user_guilds(members, tags, updated):
     """members is {player ID: guild name}; tags is {guild name: tag HTML}.
 
@@ -123,7 +143,7 @@ def refresh_user_guilds(profiles):
 
 
 def write_global(profiles, captured_at=None):
-    """Write the three files. Call only with a full scan of all players."""
+    """Write the four files. Call only with a full scan of all players."""
     colors = rank(profiles, count_colors, "c")
     xp = rank(profiles, lambda p: p.get("experience") or 0, "e")
     if not colors or not xp:
@@ -141,6 +161,7 @@ def write_global(profiles, captured_at=None):
         DIRECTORY_PATH,
         {"lastUpdated": updated, "fields": list(DIRECTORY_FIELDS), "users": rows},
     )
+    write_user_colors({p["id"]: count_colors(p) for p in profiles}, updated)
     members, tags = {}, {}
     apply_guilds(members, tags, profiles)
     write_user_guilds(members, tags, updated)
@@ -151,7 +172,7 @@ def main():
     with open(path, encoding="utf-8") as f:
         profiles = json.load(f)
     write_global(profiles, dump_time(path))
-    print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH} and {USER_GUILDS_PATH} ({len(profiles)} players)")
+    print(f"Wrote {GLOBAL_PATH}, {DIRECTORY_PATH}, {USER_COLORS_PATH} and {USER_GUILDS_PATH} ({len(profiles)} players)")
 
 
 if __name__ == "__main__":

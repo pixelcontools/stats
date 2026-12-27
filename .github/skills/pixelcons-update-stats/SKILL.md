@@ -86,7 +86,7 @@ Remove-Job $job -ErrorAction SilentlyContinue
 
 ```bash
 cd <repo-root>
-git add userdata_pixelcons.json global_leaderboard.json user_directory.json event_leaderboard.json guild_leaderboard.json user_guilds.json
+git add userdata_pixelcons.json global_leaderboard.json user_directory.json event_leaderboard.json guild_leaderboard.json user_guilds.json user_colors.json
 git commit -m "chore: refresh color ownership data"
 git push origin main
 ```

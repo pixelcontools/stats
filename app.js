@@ -122,15 +122,19 @@ function initializeApp() {
     initTopPartners();
     initRankings();
     loadEventLeaderboard();
-    loadGlobalLeaderboards();
     loadGuildLeaderboard();
 }
 
 // Tab switching with hash routing
-const VALID_TABS = ['top500', 'partners', 'rankings', 'global', 'guilds', 'users', 'events'];
+const VALID_TABS = ['top500', 'partners', 'rankings', 'guilds', 'users', 'events'];
 const DEFAULT_TAB = 'rankings';
 
 function activateTab(tabId) {
+    // The old Global page is now part of the Global Rankings page
+    if (tabId === 'global') {
+        tabId = 'users';
+        history.replaceState(null, '', '#users');
+    }
     if (!VALID_TABS.includes(tabId)) tabId = DEFAULT_TAB;
     document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.tab === tabId);
@@ -1019,26 +1023,6 @@ function renderPlayerRows(entries, scoreKey) {
     }).join('');
 }
 
-// GLOBAL TAB
-async function loadGlobalLeaderboards() {
-    const colorsMeta = document.getElementById('globalColorsMeta');
-    const xpMeta = document.getElementById('globalXpMeta');
-    try {
-        const response = await fetch('global_leaderboard.json', { cache: 'no-cache' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        const describe = (entries, what) =>
-            `Top ${entries.length} of ${data.profilesFound.toLocaleString()} players by ${what} · ${formatAsOf(data.lastUpdated)}`;
-        colorsMeta.textContent = describe(data.colors, 'colors owned');
-        xpMeta.textContent = describe(data.xp, 'total XP');
-        document.querySelector('#globalColorsTable tbody').innerHTML = renderPlayerRows(data.colors, 'c');
-        document.querySelector('#globalXpTable tbody').innerHTML = renderPlayerRows(data.xp, 'e');
-    } catch (error) {
-        console.error('Error loading global leaderboards:', error);
-        colorsMeta.textContent = xpMeta.textContent = 'Global data is not available right now.';
-    }
-}
-
 // GUILDS TAB
 // Rows are {n: name, m: members, c: member limit, x: guild XP, p: PIXELCONS}.
 // Guilds GeoPixels leaves out of guild search have no c or x.
@@ -1089,7 +1073,7 @@ function renderGuildLeaderboard() {
     `).join('');
 }
 
-// USERS TAB
+// GLOBAL RANKINGS PAGE (tab id 'users', which old links use)
 const USER_PAGE_SIZE = 100;
 const GEOPIXELS_TRACKING_START = '2025-09-27'; // earlier join dates were not recorded
 let userDirectory = null; // promise while loading or loaded, so the file is fetched once
@@ -1098,6 +1082,35 @@ let matchedUsers = [];
 let userPage = 1;
 let directoryAsOf = '';
 let userSortPicked = false; // until a sort is picked, searches show the best match first
+// The scores a player can be ranked by; other sorts keep the XP rank
+const RANKED_BY = { xp: 'XP', level: 'level', colors: 'colors owned' };
+
+function rankKey() {
+    const key = document.getElementById('userSort').value.split('-')[0];
+    return key in RANKED_BY ? key : 'xp';
+}
+
+// Each player's place among all players for each score; equal scores share a place
+function setRanks(users) {
+    Object.keys(RANKED_BY).forEach(key => {
+        const places = new Map();
+        users.map(user => user[key]).sort((a, b) => b - a)
+            .forEach((value, i) => { if (!places.has(value)) places.set(value, i + 1); });
+        users.forEach(user => { user[`${key}Rank`] = user[key] === null ? null : places.get(user[key]); });
+    });
+}
+
+// Colors owned by player ID, from user_colors.json; null if it cannot be loaded
+async function loadUserColors() {
+    try {
+        const response = await fetch('user_colors.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()).counts;
+    } catch (error) {
+        console.error('Error loading color counts:', error);
+        return null;
+    }
+}
 
 // The directory is large, so it loads the first time the tab is opened
 function openUserDirectory() {
@@ -1106,9 +1119,10 @@ function openUserDirectory() {
 
 async function loadUserDirectory() {
     try {
-        const [response, guilds] = await Promise.all([
+        const [response, guilds, colors] = await Promise.all([
             fetch('user_directory.json', { cache: 'no-cache' }),
-            loadUserGuilds()
+            loadUserGuilds(),
+            loadUserColors()
         ]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
@@ -1117,8 +1131,10 @@ async function loadUserDirectory() {
             user.searchName = normalizeName(user.name);
             user.joined = joinDay(user.joined);
             user.guild = guildOf(guilds, user.id)?.n || '';
+            user.colors = colors?.[user.id] ?? null;
             return user;
         });
+        setRanks(directoryUsers);
         directoryAsOf = formatAsOf(data.lastUpdated);
         filterUsers();
     } catch (error) {
@@ -1271,9 +1287,10 @@ function filterUsers() {
     }
     if (sort !== 'match') matchedUsers = sortUsers(matchedUsers, sort);
     const total = directoryUsers.length.toLocaleString();
-    document.getElementById('userMeta').textContent = query || filters.length
-        ? `${matchedUsers.length.toLocaleString()} of ${total} users match · ${directoryAsOf}`
-        : `${total} users · ${directoryAsOf}`;
+    const count = query || filters.length
+        ? `${matchedUsers.length.toLocaleString()} of ${total} players match`
+        : `${total} players`;
+    document.getElementById('userMeta').textContent = `${count} · ranked by ${RANKED_BY[rankKey()]} · ${directoryAsOf}`;
     showUserPage(1);
 }
 
@@ -1317,13 +1334,16 @@ function renderUserRow(user, memberIds) {
         ? `<button type="button" class="copy-cell" data-copy="${escapeHtml(value)}" title="${title}">${escapeHtml(value)}</button>`
         : none;
     const name = user.searchName ? escapeHtml(user.name) : '<span class="event-no-guild">(no name)</span>';
+    const place = user[`${rankKey()}Rank`];
     return `
         <tr>
+            <td${place <= 3 ? ` class="rank-${place}"` : ''}>${place?.toLocaleString() ?? none}</td>
             <td>${playerLabel(user.id, user.name, memberIds, name)}</td>
             <td>${user.guild ? escapeHtml(user.guild) : none}</td>
             <td>${copyable(String(user.id), 'Copy user ID')}</td>
             <td>${user.level}</td>
             <td>${user.xp.toLocaleString()}</td>
+            <td>${user.colors?.toLocaleString() ?? none}</td>
             <td>${joinedCell(user.joined) || none}</td>
             <td>${copyable(user.discord, 'Copy Discord name')}</td>
             <td>${link(user.x, xUrl(user.x))}</td>

@@ -18,7 +18,7 @@ import requests
 import concurrent.futures
 import time
 from typing import Optional, Dict
-from global_data import refresh_user_guilds
+from global_data import refresh_user_colors, refresh_user_guilds
 from member_data import PIXELCONS_LEADER_ID, ROSTER_PATH, load_roster, update_profile, write_roster
 
 API_URL = "https://geopixels.net/GetUserProfile"
@@ -82,6 +82,7 @@ def main():
         raise SystemExit("No profiles refreshed. The roster was not updated.")
     write_roster(roster)
     refresh_user_guilds(fetched)  # current guilds and tags of tracked members
+    refresh_user_colors(fetched)
 
     total_time = time.time() - start_time
     print("-" * 60)
