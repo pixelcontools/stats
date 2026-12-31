@@ -1072,12 +1072,19 @@ async function loadGuildLeaderboard() {
     renderGuildLeaderboard();
 }
 
+// What a guild can be ranked by: x guild XP, m members, a XP per member (worked
+// out here, not in the file). null means there is nothing to rank it by.
+function guildValue(guild, key) {
+    if (key !== 'a') return guild[key];
+    return guild.x === null || !guild.m ? null : guild.x / guild.m;
+}
+
 function renderGuildLeaderboard() {
-    const tieBreak = guildSort === 'x' ? 'm' : 'x';
-    const value = (guild, key) => guild[key] ?? -1; // unpublished XP sorts last
+    const value = (guild, key) => guildValue(guild, key) ?? -1; // unpublished XP sorts last
     const guilds = [...guildData.guilds].sort((a, b) =>
         value(b, guildSort) - value(a, guildSort)
-        || value(b, tieBreak) - value(a, tieBreak)
+        || value(b, 'x') - value(a, 'x')
+        || value(b, 'm') - value(a, 'm')
         || a.n.localeCompare(b.n));
 
     const parts = [`${guilds.length.toLocaleString()} guilds`, formatAsOf(guildData.lastUpdated)];
@@ -1086,14 +1093,18 @@ function renderGuildLeaderboard() {
     document.getElementById('guildMeta').textContent = parts.join(' · ');
 
     const none = '<span class="event-no-guild">—</span>';
-    document.querySelector('#guildTable tbody').innerHTML = guilds.map((guild, index) => `
+    document.querySelector('#guildTable tbody').innerHTML = guilds.map((guild, index) => {
+        const perMember = guildValue(guild, 'a');
+        return `
         <tr data-guild="${escapeHtml(guild.n)}"${guild.p ? ' class="event-member-row"' : ''}>
-            <td>${guild[guildSort] === null ? none : index + 1}</td>
+            <td>${guildValue(guild, guildSort) === null ? none : index + 1}</td>
             <td><button type="button" class="guild-name">${escapeHtml(guild.n)}</button>${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
             <td>${guild.m.toLocaleString()}${guild.c ? `<span class="guild-limit"> / ${guild.c.toLocaleString()}</span>` : ''}</td>
             <td>${guild.x === null ? none : guild.x.toLocaleString()}</td>
+            <td>${perMember === null ? none : Math.round(perMember).toLocaleString()}</td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
 // GUILD POPUP: what guild_leaderboard.json holds about a guild, then its tag,

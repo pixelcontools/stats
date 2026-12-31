@@ -29,7 +29,7 @@ The top of the site has two expandable sections. **Pixelcons** holds Top 500, My
 - Built by `scripts/global_data.py` on every full scan
 
 ### 🏰 Guilds
-- Every guild, ranked by guild XP or member count
+- Every guild, ranked by guild XP, member count or XP per member
 - Click a guild for its rank, XP, member count, join setting, owner, tag and member list. Guild messages are not published
 - Built by `scripts/guild_data.py` on every full scan from GeoPixels' public guild search. Guilds left out of that search show their member count only, and GeoPixels publishes no guild creation date
 
