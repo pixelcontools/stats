@@ -1003,10 +1003,117 @@ async function loadEventLeaderboard(event, section) {
         if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
         meta.textContent = parts.join(' · ');
         section.querySelector('tbody').innerHTML = renderPlayerRows(entries, 'p');
+        if (data.players) addEventGuildRanking(event, section, data);
     } catch (error) {
         console.error(`Error loading ${event.name} leaderboard:`, error);
         meta.textContent = 'Event data is not available yet.';
     }
+}
+
+// EVENT GUILD RANKING: every participant grouped by guild, guilds ordered by
+// their players' combined event pixels
+function eventPlayers(data) {
+    const players = new Map(data.players.map(([id, name, pixels, guild]) => [id, { id, name, pixels, guild }]));
+    // The top 100 can be refreshed on its own, so it wins where the two differ
+    (data.entries || []).forEach(e => players.set(e.i, { id: e.i, name: e.n, pixels: e.p, guild: e.g }));
+    return [...players.values()].sort((a, b) => b.pixels - a.pixels || a.id - b.id);
+}
+
+// Tracked PIXELCONS players count for the PIXELCONS guild wherever they are now
+// (once a Pixelcon, always counted as one)
+function rankEventGuilds(players, pixelconsGuild, memberIds) {
+    const guilds = new Map();
+    players.forEach((player, index) => {
+        const name = memberIds.has(player.id) && pixelconsGuild ? pixelconsGuild : player.guild;
+        if (!name) return;
+        if (!guilds.has(name)) guilds.set(name, { name, pixels: 0, players: [] });
+        const guild = guilds.get(name);
+        guild.pixels += player.pixels;
+        guild.players.push({ ...player, rank: index + 1 });
+    });
+    return [...guilds.values()].sort((a, b) => b.pixels - a.pixels || a.name.localeCompare(b.name));
+}
+
+function renderEventGuildRows(guilds, pixelconsGuild, memberIds) {
+    return guilds.map((guild, index) => {
+        const ours = guild.name === pixelconsGuild;
+        const rows = guild.players.map(player => `
+            <tr class="event-guild-player" data-guild-index="${index}" hidden>
+                <td>#${player.rank}</td>
+                <td>${playerLabel(player.id, player.name, memberIds)}${ours && player.guild !== pixelconsGuild ? ' <span class="event-guild-note">past member</span>' : ''}</td>
+                <td></td>
+                <td>${player.pixels.toLocaleString()}</td>
+            </tr>`).join('');
+        return `
+            <tr class="event-guild-row${ours ? ' event-member-row' : ''}" data-guild-index="${index}">
+                <td class="rank-${index + 1}">${index + 1}</td>
+                <td><button type="button" class="guild-name" aria-expanded="false">${escapeHtml(guild.name)}</button>${ours ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
+                <td>${guild.players.length.toLocaleString()}</td>
+                <td>${guild.pixels.toLocaleString()}</td>
+            </tr>${rows}`;
+    }).join('');
+}
+
+// Adds the Players / Guilds switch to an event's section
+function addEventGuildRanking(event, section, data) {
+    const memberIds = new Set(processedData.users.map(u => u.id));
+    const players = eventPlayers(data);
+    const guilds = rankEventGuilds(players, data.pixelconsGuild, memberIds);
+    const unguilded = players.length - guilds.reduce((sum, guild) => sum + guild.players.length, 0);
+    const meta = section.querySelector('.event-meta');
+    const playerView = section.querySelector('.table-scroll');
+    const playerMeta = meta.textContent;
+    const parts = [
+        `${guilds.length.toLocaleString()} guilds by their players' combined event pixels`,
+        `${unguilded.toLocaleString()} of ${players.length.toLocaleString()} players are in no guild`
+    ];
+    if (data.pixelconsGuild) parts.push(`past PIXELCONS members count for ${data.pixelconsGuild}`);
+    if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
+    const guildMetaText = parts.join(' · ');
+
+    const toggle = document.createElement('div');
+    toggle.className = 'view-toggle';
+    toggle.innerHTML = `
+        <button type="button" class="toggle-btn active" data-view="players" aria-pressed="true">Players</button>
+        <button type="button" class="toggle-btn" data-view="guilds" aria-pressed="false">Guilds</button>`;
+    meta.before(toggle);
+
+    const guildView = document.createElement('div');
+    guildView.className = 'table-scroll event-guilds';
+    guildView.tabIndex = 0;
+    guildView.setAttribute('role', 'region');
+    guildView.setAttribute('aria-label', `${event.name} guild ranking`);
+    guildView.hidden = true;
+    guildView.innerHTML = `
+        <table class="event-guild-table">
+            <thead><tr><th>Rank</th><th>Guild</th><th>Players</th><th>Event Pixels</th></tr></thead>
+            <tbody>${renderEventGuildRows(guilds, data.pixelconsGuild, memberIds)}</tbody>
+        </table>`;
+    playerView.after(guildView);
+
+    toggle.addEventListener('click', click => {
+        const button = click.target.closest('button[data-view]');
+        if (!button) return;
+        const showGuilds = button.dataset.view === 'guilds';
+        toggle.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('active', b === button);
+            b.setAttribute('aria-pressed', String(b === button));
+        });
+        playerView.hidden = showGuilds;
+        guildView.hidden = !showGuilds;
+        meta.textContent = showGuilds ? guildMetaText : playerMeta;
+    });
+
+    // A guild row opens and closes its players; a player name opens the popup as usual
+    guildView.addEventListener('click', click => {
+        const row = click.target.closest('.event-guild-row');
+        if (!row) return;
+        const button = row.querySelector('.guild-name');
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        guildView.querySelectorAll(`.event-guild-player[data-guild-index="${row.dataset.guildIndex}"]`)
+            .forEach(player => { player.hidden = !open; });
+    });
 }
 
 // ALL-PLAYER LEADERBOARDS (events, global)

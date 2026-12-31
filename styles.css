@@ -863,6 +863,23 @@ input[type="checkbox"] {
     box-shadow: var(--shadow);
 }
 .table-scroll table { border: none; border-radius: 0; box-shadow: none; }
+.table-scroll[hidden] { display: none; }
+
+/* ── Event guild ranking ────────────────────────────────── */
+.event-guilds tbody tr:nth-child(even):not(:hover) { background: none; }
+/* Medal colors follow the guild's rank: player rows sit between the guild rows */
+.event-guilds .event-guild-table tbody td:first-child { color: var(--text-dim); }
+.event-guilds .event-guild-table tbody td.rank-1 { color: #fbbf24; }
+.event-guilds .event-guild-table tbody td.rank-2 { color: #9ca3af; }
+.event-guilds .event-guild-table tbody td.rank-3 { color: #c47b4a; }
+.event-guilds td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.event-guild-row { cursor: pointer; }
+.event-guild-row .guild-name { font-weight: 600; }
+.event-guild-row .guild-name::before { content: '▸ '; color: var(--text-dim); }
+.event-guild-row .guild-name[aria-expanded="true"]::before { content: '▾ '; }
+.event-guild-player td { background: var(--bg-deep); }
+.event-guild-player td:nth-child(2) { padding-left: 34px; }
+.event-guild-note { color: var(--text-muted); font-size: 0.8rem; }
 
 /* ── Users tab ──────────────────────────────────────────── */
 .user-search {

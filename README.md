@@ -35,6 +35,7 @@ The top of the site has two expandable sections. **Pixelcons** holds Top 500, My
 
 ### 🎉 Events
 - **Event Leaderboard**: one section per event, starting with Christmas 2026: the top 100 GeoPixels players by event pixels (all players, IDs 1–25000), PIXELCONS members highlighted
+- **Guild ranking**: switch an event to Guilds to see every participant grouped by guild, guilds ordered by their players' combined event pixels. Past PIXELCONS members count for the PIXELCONS guild
 - Refresh with `python scripts/fetch_events.py`
 - For a new event, point `EVENT_PATH` in `scripts/event_data.py` at a new `event_<name>.json` and add it to `EVENTS` in `app.js`, so earlier tables are kept
 

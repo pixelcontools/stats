@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from member_data import PIXELCONS_LEADER_ID
+
 
 # The current event's table (Christmas 2026). For a new event, point this at a new
 # event_<name>.json and add it to EVENTS in app.js, so earlier tables are kept.
@@ -12,15 +14,19 @@ EVENT_PATH = Path("event_leaderboard.json")
 TOP_N = 100
 
 
-def build_leaderboard(profiles, top_n=TOP_N):
-    """Rank profiles by eventPixels (ties broken by lower ID) and keep the top N.
+def rank_participants(profiles):
+    """Everyone with event pixels, best first (ties broken by lower ID).
 
     Profiles with no eventPixels or 0 are left out.
     """
-    ranked = sorted(
+    return sorted(
         (p for p in profiles if (p.get("eventPixels") or 0) > 0),
         key=lambda p: (-p["eventPixels"], p["id"]),
     )
+
+
+def build_leaderboard(profiles, top_n=TOP_N):
+    """The table's rows: the top N participants."""
     return [
         {
             "i": p["id"],
@@ -29,7 +35,7 @@ def build_leaderboard(profiles, top_n=TOP_N):
             "l": p.get("level", 0),
             "g": p.get("guildName") or "",
         }
-        for p in ranked[:top_n]
+        for p in rank_participants(profiles)[:top_n]
     ]
 
 
@@ -45,7 +51,8 @@ def scores_reset(previous, entries, participants):
 def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
     """Write the current event's table. Returns None, writing nothing, if scores reset."""
     entries = build_leaderboard(profiles, top_n)
-    participants = sum(1 for p in profiles if (p.get("eventPixels") or 0) > 0)
+    ranked = rank_participants(profiles)
+    participants = len(ranked)
     if EVENT_PATH.exists():
         previous = json.loads(EVENT_PATH.read_text(encoding="utf-8"))
         if previous["entries"] and scores_reset(previous, entries, participants):
@@ -64,6 +71,14 @@ def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
         "maxIdFound": max(p["id"] for p in profiles),
         "participants": participants,
         "entries": entries,
+        # Every participant as [id, name, event pixels, guild], for the guild ranking
+        "players": [
+            [p["id"], p.get("name", ""), p["eventPixels"], p.get("guildName") or ""]
+            for p in ranked
+        ],
+        "pixelconsGuild": next(
+            (p.get("guildName") or "" for p in profiles if p["id"] == PIXELCONS_LEADER_ID), ""
+        ),
     }
     with NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=EVENT_PATH.parent, delete=False

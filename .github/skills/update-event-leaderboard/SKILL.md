@@ -20,9 +20,10 @@ The user asked for this skill to push without a separate confirmation. Pushing i
   `Content-Type: application/json`. No auth needed. Missing IDs return HTTP 404 `Target user not found.`
 - Field: `eventPixels` (int). Also used: `name`, `level`, `guildName`.
 - `event_leaderboard.json` shape:
-  `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}]}`
+  `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}], players:[[id,name,eventPixels,guild]], pixelconsGuild}`
   (i=id, n=name, p=eventPixels, l=level, g=guildName). Ranked by eventPixels desc, ID asc on ties;
-  players with 0 are left out.
+  players with 0 are left out. `players` lists every participant; the site groups it into the guild
+  ranking, so keep it when rewriting the file.
 - Scripts: `scripts/fetch_events.py` (scan, ~75 min for 25k IDs at 50/batch + 6s pause) and
   `scripts/event_data.py` (shared builder). `scripts/fetch_users.py` (full PIXELCONS scan, also 25k)
   writes the same leaderboard as a by-product, so after a full stats scan the event data is already fresh.
