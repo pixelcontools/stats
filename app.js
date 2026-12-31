@@ -1019,12 +1019,12 @@ function eventPlayers(data) {
     return [...players.values()].sort((a, b) => b.pixels - a.pixels || a.id - b.id);
 }
 
-// Tracked PIXELCONS players count for the PIXELCONS guild wherever they are now
-// (once a Pixelcon, always counted as one)
-function rankEventGuilds(players, pixelconsGuild, memberIds) {
+// Players count for the guild they are in now. Past PIXELCONS members do not count
+// for PIXELCONS here, unlike elsewhere on the site.
+function rankEventGuilds(players) {
     const guilds = new Map();
     players.forEach((player, index) => {
-        const name = memberIds.has(player.id) && pixelconsGuild ? pixelconsGuild : player.guild;
+        const name = player.guild;
         if (!name) return;
         if (!guilds.has(name)) guilds.set(name, { name, pixels: 0, players: [] });
         const guild = guilds.get(name);
@@ -1040,7 +1040,7 @@ function renderEventGuildRows(guilds, pixelconsGuild, memberIds) {
         const rows = guild.players.map(player => `
             <tr class="event-guild-player" data-guild-index="${index}" hidden>
                 <td>#${player.rank}</td>
-                <td>${playerLabel(player.id, player.name, memberIds)}${ours && player.guild !== pixelconsGuild ? ' <span class="event-guild-note">past member</span>' : ''}</td>
+                <td>${playerLabel(player.id, player.name, memberIds)}</td>
                 <td></td>
                 <td>${player.pixels.toLocaleString()}</td>
             </tr>`).join('');
@@ -1058,7 +1058,7 @@ function renderEventGuildRows(guilds, pixelconsGuild, memberIds) {
 function addEventGuildRanking(event, section, data) {
     const memberIds = new Set(processedData.users.map(u => u.id));
     const players = eventPlayers(data);
-    const guilds = rankEventGuilds(players, data.pixelconsGuild, memberIds);
+    const guilds = rankEventGuilds(players);
     const unguilded = players.length - guilds.reduce((sum, guild) => sum + guild.players.length, 0);
     const meta = section.querySelector('.event-meta');
     const playerView = section.querySelector('.table-scroll');
@@ -1067,7 +1067,6 @@ function addEventGuildRanking(event, section, data) {
         `${guilds.length.toLocaleString()} guilds by their players' combined event pixels`,
         `${unguilded.toLocaleString()} of ${players.length.toLocaleString()} players are in no guild`
     ];
-    if (data.pixelconsGuild) parts.push(`past PIXELCONS members count for ${data.pixelconsGuild}`);
     // The top players can be refreshed on their own, so say when the rest were checked
     if (data.playersUpdated && data.playersUpdated !== data.lastUpdated) {
         parts.push(`top players ${formatAsOf(data.lastUpdated)}`, `everyone else ${formatAsOf(data.playersUpdated)}`);

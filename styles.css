@@ -892,7 +892,6 @@ input[type="checkbox"] {
 .event-guild-row .guild-name[aria-expanded="true"]::before { content: '▾ '; }
 .event-guild-player td { background: var(--bg-deep); }
 .event-guild-player td:nth-child(2) { padding-left: 34px; }
-.event-guild-note { color: var(--text-muted); font-size: 0.8rem; }
 
 /* ── Users tab ──────────────────────────────────────────── */
 .user-search {
