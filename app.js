@@ -1158,7 +1158,6 @@ function renderPlayerRows(entries, scoreKey) {
 // o: owner IDs, p: PIXELCONS}. Guilds GeoPixels leaves out of guild search have
 // no c, x or j.
 let guildData = null;
-let guildSort = 'x';
 
 async function loadGuildLeaderboard() {
     const meta = document.getElementById('guildMeta');
@@ -1171,53 +1170,91 @@ async function loadGuildLeaderboard() {
         meta.textContent = 'Guild data is not available right now.';
         return;
     }
-    const select = document.getElementById('guildSort');
-    select.addEventListener('change', () => {
-        guildSort = select.value;
-        renderGuildLeaderboard();
+    guildData.guilds.forEach(guild => { guild.searchName = normalizeName(guild.n); });
+    setGuildRanks(guildData.guilds);
+    const updateSortOptions = setupSearchControls({
+        search: document.getElementById('guildSearch'),
+        sort: document.getElementById('guildSort'),
+        filters: document.getElementById('guildFilters'),
+        clear: document.getElementById('guildFilterClear'),
+        defaultSort: 'x',
+        apply: renderGuildLeaderboard
     });
-    guildSort = select.value; // the browser may restore an earlier pick
     document.querySelector('#guildTable tbody').addEventListener('click', event => {
         const row = event.target.closest('tr[data-guild]');
         if (row) showGuildModal(row.dataset.guild);
     });
+    updateSortOptions(); // something may have been typed while the data loaded
     renderGuildLeaderboard();
 }
 
-// Smaller guilds still show their XP per member, but get no rank for it
-const PER_MEMBER_MIN_MEMBERS = 3;
+// The sorts: x guild XP, m members, a XP per member (worked out here, not in the
+// file). The labels name the ranking in the line above the table.
+const GUILD_SORTS = { x: 'XP', m: 'members', a: 'XP per member' };
 
-// What a guild can be sorted by: x guild XP, m members, a XP per member (worked
-// out here, not in the file). null means there is nothing to sort it by.
+// null means there is nothing to rank or filter the guild by
 function guildValue(guild, key) {
     if (key !== 'a') return guild[key];
     return guild.x === null || !guild.m ? null : guild.x / guild.m;
 }
 
-function renderGuildLeaderboard() {
-    const value = (guild, key) => guildValue(guild, key) ?? -1; // unpublished XP sorts last
-    const isRanked = guild => guildValue(guild, guildSort) !== null
-        && (guildSort !== 'a' || guild.m >= PER_MEMBER_MIN_MEMBERS);
-    // Ranked guilds first, so a row's position is its rank
-    const guilds = [...guildData.guilds].sort((a, b) =>
-        isRanked(b) - isRanked(a)
-        || value(b, guildSort) - value(a, guildSort)
+// Highest first, unpublished XP last; ties go to the higher guild XP
+function compareGuilds(key) {
+    const value = (guild, by) => guildValue(guild, by) ?? -1;
+    return (a, b) => value(b, key) - value(a, key)
         || value(b, 'x') - value(a, 'x')
         || value(b, 'm') - value(a, 'm')
-        || a.n.localeCompare(b.n));
+        || a.n.localeCompare(b.n);
+}
 
-    const parts = [`${guilds.length.toLocaleString()} guilds`, formatAsOf(guildData.lastUpdated)];
-    const unlisted = guilds.filter(guild => guild.x === null).length;
-    if (unlisted) parts.push(`GeoPixels publishes no XP for ${unlisted} of them`);
-    if (guildSort === 'a') parts.push(`only guilds with ${PER_MEMBER_MIN_MEMBERS} or more members are ranked`);
+// Each guild's place among all guilds for each sort, which searching and filtering keep
+function setGuildRanks(guilds) {
+    guilds.forEach(guild => { guild.ranks = {}; });
+    Object.keys(GUILD_SORTS).forEach(key => {
+        [...guilds].sort(compareGuilds(key)).forEach((guild, index) => {
+            guild.ranks[key] = guildValue(guild, key) === null ? null : index + 1;
+        });
+    });
+}
+
+// XP per member is filtered as the whole number the table shows
+function activeGuildFilters() {
+    return rangeFilters([
+        ['guildMembers', guild => guild.m],
+        ['guildXp', guild => guild.x],
+        ['guildPerMember', guild => guild.x === null || !guild.m ? null : Math.round(guild.x / guild.m)]
+    ]);
+}
+
+function renderGuildLeaderboard() {
+    const sort = document.getElementById('guildSort').value;
+    const key = sort in GUILD_SORTS ? sort : 'x'; // best match keeps the XP rank
+    const filters = activeGuildFilters();
+    showFilterCount('guildFilterCount', filters.length);
+    const query = normalizeName(document.getElementById('guildSearch').value);
+    let guilds = [...guildData.guilds].sort(compareGuilds(key))
+        .filter(guild => filters.every(passes => passes(guild)));
+    if (query) guilds = searchItems(guilds, guild => fuzzyScore(guild.searchName, query), sort === 'match');
+
+    const total = guildData.guilds.length.toLocaleString();
+    const count = query || filters.length
+        ? `${guilds.length.toLocaleString()} of ${total} guilds match`
+        : `${total} guilds`;
+    const parts = [count, `ranked by ${GUILD_SORTS[key]}`, formatAsOf(guildData.lastUpdated)];
+    const unlisted = guildData.guilds.filter(guild => guild.x === null).length;
+    if (unlisted) parts.push(`GeoPixels publishes no XP for ${unlisted} guilds`);
     document.getElementById('guildMeta').textContent = parts.join(' · ');
 
+    document.getElementById('guildEmpty').hidden = guilds.length > 0;
+    document.querySelector('#guilds .table-scroll').hidden = guilds.length === 0;
+
     const none = '<span class="event-no-guild">—</span>';
-    document.querySelector('#guildTable tbody').innerHTML = guilds.map((guild, index) => {
+    document.querySelector('#guildTable tbody').innerHTML = guilds.map(guild => {
+        const rank = guild.ranks[key];
         const perMember = guildValue(guild, 'a');
         return `
         <tr data-guild="${escapeHtml(guild.n)}"${guild.p ? ' class="event-member-row"' : ''}>
-            <td>${isRanked(guild) ? index + 1 : none}</td>
+            <td${rank && rank <= 3 ? ` class="rank-${rank}"` : ''}>${rank ?? none}</td>
             <td><button type="button" class="guild-name">${escapeHtml(guild.n)}</button>${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
             <td>${guild.m.toLocaleString()}${guild.c ? `<span class="guild-limit"> / ${guild.c.toLocaleString()}</span>` : ''}</td>
             <td>${guild.x === null ? none : guild.x.toLocaleString()}</td>
@@ -1308,7 +1345,6 @@ let directoryUsers = [];
 let matchedUsers = [];
 let userPage = 1;
 let directoryAsOf = '';
-let userSortPicked = false; // until a sort is picked, searches show the best match first
 // The scores a player can be ranked by; other sorts keep the XP rank
 const RANKED_BY = { xp: 'XP', level: 'level', colors: 'colors owned' };
 
@@ -1377,23 +1413,13 @@ async function loadUserDirectory() {
 }
 
 function setupUserDirectory() {
-    document.getElementById('userSearch').addEventListener('input', () => {
-        updateSortOptions();
-        if (directoryUsers.length) filterUsers();
-    });
-    document.getElementById('userSort').addEventListener('change', event => {
-        userSortPicked = event.target.value !== 'match';
-        if (directoryUsers.length) filterUsers();
-    });
-    document.getElementById('userFilters').addEventListener('input', () => {
-        if (directoryUsers.length) filterUsers();
-    });
-    document.getElementById('userFilterClear').addEventListener('click', () => {
-        document.querySelectorAll('#userFilters input').forEach(input => {
-            if (input.type === 'checkbox') input.checked = false;
-            else input.value = '';
-        });
-        filterUsers();
+    setupSearchControls({
+        search: document.getElementById('userSearch'),
+        sort: document.getElementById('userSort'),
+        filters: document.getElementById('userFilters'),
+        clear: document.getElementById('userFilterClear'),
+        defaultSort: 'xp-desc',
+        apply: () => { if (directoryUsers.length) filterUsers(); }
     });
     document.getElementById('userPager').addEventListener('click', event => {
         const button = event.target.closest('button[data-page]');
@@ -1454,14 +1480,49 @@ function searchScore(user, query, handle) {
     return best;
 }
 
-// "Best match" only makes sense while searching
-function updateSortOptions() {
-    const select = document.getElementById('userSort');
-    const searching = normalizeName(document.getElementById('userSearch').value) !== '';
-    const bestMatch = select.querySelector('option[value="match"]');
-    bestMatch.hidden = bestMatch.disabled = !searching;
-    if (searching && !userSortPicked) select.value = 'match';
-    if (!searching && select.value === 'match') select.value = 'xp-desc';
+// SEARCH AND FILTERS, shared by the Global Rankings and Guilds pages (names are
+// matched with normalizeName and fuzzyScore above)
+
+// Wires a page's search box, sort menu, filter panel and Clear button to apply().
+// "Best match" only makes sense while searching: it takes over then unless a sort
+// has been picked, and gives way to the page's default sort afterwards. Returns
+// the function that sets the menu to match the search box.
+function setupSearchControls({ search, sort, filters, clear, defaultSort, apply }) {
+    let picked = false; // until a sort is picked, searches show the best match first
+    const bestMatch = sort.querySelector('option[value="match"]');
+    const updateSortOptions = () => {
+        const searching = normalizeName(search.value) !== '';
+        bestMatch.hidden = bestMatch.disabled = !searching;
+        if (searching && !picked) sort.value = 'match';
+        if (!searching && sort.value === 'match') sort.value = defaultSort;
+    };
+    search.addEventListener('input', () => {
+        updateSortOptions();
+        apply();
+    });
+    sort.addEventListener('change', () => {
+        picked = sort.value !== 'match';
+        apply();
+    });
+    filters.addEventListener('input', apply);
+    clear.addEventListener('click', () => {
+        filters.querySelectorAll('input').forEach(input => {
+            if (input.type === 'checkbox') input.checked = false;
+            else input.value = '';
+        });
+        apply();
+    });
+    return updateSortOptions;
+}
+
+// The items that match a search: best matches first when asked, else in the
+// order given. The sort is stable, so equal matches keep that order too.
+function searchItems(items, score, bestFirst) {
+    const matches = items
+        .map(item => ({ item, score: score(item) }))
+        .filter(match => match.score !== null);
+    if (bestFirst) matches.sort((a, b) => a.score - b.score);
+    return matches.map(match => match.item);
 }
 
 // 'YYYY-MM-DD', which also compares correctly as text; '' when not recorded
@@ -1485,22 +1546,36 @@ const SOCIAL_FILTERS = {
     hasReddit: user => redditUrl(user.reddit) !== null
 };
 
+// One limit box: '' when empty or unusable, which also marks it as bad
+function readLimit(id) {
+    const input = document.getElementById(id);
+    const value = input.type === 'date' ? input.value : parseAmount(input.value);
+    const invalid = Number.isNaN(value);
+    input.setAttribute('aria-invalid', String(invalid));
+    return invalid ? '' : value;
+}
+
+// Tests for the min/max pairs that have a usable limit. Each range is
+// [id before "Min" and "Max", value of an item]; an item with no value ('' or
+// null) is left out once a limit is set on it.
+function rangeFilters(ranges) {
+    return ranges
+        .map(([id, valueOf]) => ({ valueOf, min: readLimit(`${id}Min`), max: readLimit(`${id}Max`) }))
+        .filter(({ min, max }) => min !== '' || max !== '')
+        .map(({ valueOf, min, max }) => item => {
+            const value = valueOf(item);
+            return value !== '' && value !== null && (min === '' || value >= min) && (max === '' || value <= max);
+        });
+}
+
+// The "(n on)" beside a filter panel's title
+function showFilterCount(id, count) {
+    document.getElementById(id).textContent = count ? ` (${count} on)` : '';
+}
+
 // Reads the filter controls into a list of tests, skipping empty or invalid limits
 function activeUserFilters() {
-    const read = id => {
-        const input = document.getElementById(id);
-        const value = input.type === 'date' ? input.value : parseAmount(input.value);
-        const invalid = Number.isNaN(value);
-        input.setAttribute('aria-invalid', String(invalid));
-        return invalid ? '' : value;
-    };
-    const ranges = ['xp', 'level', 'joined', 'id']
-        .map(key => ({ key, min: read(`${key}Min`), max: read(`${key}Max`) }))
-        .filter(({ min, max }) => min !== '' || max !== '')
-        .map(({ key, min, max }) => user => {
-            const value = user[key];
-            return value !== '' && (min === '' || value >= min) && (max === '' || value <= max);
-        });
+    const ranges = rangeFilters(['xp', 'level', 'joined', 'id'].map(key => [key, user => user[key]]));
     const socials = Object.keys(SOCIAL_FILTERS)
         .filter(id => document.getElementById(id).checked)
         .map(id => SOCIAL_FILTERS[id]);
@@ -1528,16 +1603,12 @@ function filterUsers() {
     const candidates = filters.length
         ? directoryUsers.filter(user => filters.every(passes => passes(user)))
         : directoryUsers;
-    document.getElementById('userFilterCount').textContent = filters.length ? ` (${filters.length} on)` : '';
+    showFilterCount('userFilterCount', filters.length);
     const query = normalizeName(document.getElementById('userSearch').value);
     if (query) {
         const handle = normalizeHandle(query);
-        const matches = candidates
-            .map(user => ({ user, score: searchScore(user, query, handle) }))
-            .filter(match => match.score !== null);
-        // The sort is stable, so equal matches stay in XP order
-        if (sort === 'match') matches.sort((a, b) => a.score - b.score);
-        matchedUsers = matches.map(match => match.user);
+        // Equal matches stay in XP order
+        matchedUsers = searchItems(candidates, user => searchScore(user, query, handle), sort === 'match');
     } else {
         matchedUsers = candidates;
     }

@@ -833,6 +833,19 @@ input[type="checkbox"] {
 #guildTable td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .guild-limit { color: var(--text-dim); }
 #guildTable tbody tr { cursor: pointer; }
+/* Medal colors follow the guild's rank, which searching and filtering keep */
+#guildTable tbody td:first-child { color: var(--text-dim); }
+#guildTable tbody td.rank-1 { color: #fbbf24; }
+#guildTable tbody td.rank-2 { color: #9ca3af; }
+#guildTable tbody td.rank-3 { color: #c47b4a; }
+.guild-empty {
+    padding: 18px 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+}
+.guild-empty[hidden] { display: none; }
 .guild-name {
     padding: 0;
     background: none;
@@ -947,7 +960,7 @@ input[type="checkbox"] {
     font-size: 0.9rem;
     color-scheme: dark;
 }
-#levelMin, #levelMax { width: 5em; }
+#levelMin, #levelMax, #guildMembersMin, #guildMembersMax { width: 5em; }
 #idMin, #idMax { width: 6em; }
 .user-filters input:focus { outline: none; border-color: var(--accent); }
 .user-filters input[aria-invalid="true"] { border-color: #f87171; }
@@ -1015,7 +1028,7 @@ input[type="checkbox"] {
     .user-pager label { order: -1; flex-basis: 100%; text-align: center; }
 
     .user-filters fieldset { flex-basis: 100%; }
-    .user-filters input, #levelMin, #levelMax, #idMin, #idMax { flex: 1; width: 0; }
+    .user-filters input, #levelMin, #levelMax, #idMin, #idMax, #guildMembersMin, #guildMembersMax { flex: 1; width: 0; }
     .user-filters .user-filter-socials input { flex: none; width: 18px; height: 18px; }
     /* Keep every column, on one line each, and swipe sideways to see the rest */
     .table-scroll th, .table-scroll td { white-space: nowrap; }

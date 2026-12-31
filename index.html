@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixelcon Stats</title>
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="styles.css?v=19">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>/* Redirect bare hash-less URL to #rankings */if(!location.hash)history.replaceState(null,'','#rankings');</script>
 </head>
@@ -151,13 +151,41 @@
                 <div class="ranking-section">
                     <h2>Guild Rankings</h2>
                     <div class="user-controls">
+                        <input type="search" id="guildSearch" class="user-search" placeholder="Search guild name…" aria-label="Search guild names" autocomplete="off" spellcheck="false">
                         <select id="guildSort" class="user-sort" aria-label="Sort guilds">
+                            <option value="match" hidden disabled>Best match</option>
                             <option value="x" selected>XP: high to low</option>
                             <option value="m">Members: high to low</option>
                             <option value="a">XP per member: high to low</option>
                         </select>
                     </div>
-                    <p id="guildMeta" class="event-meta">Loading guild data…</p>
+                    <details id="guildFilters" class="user-filters">
+                        <summary>Filters<span id="guildFilterCount"></span></summary>
+                        <div class="user-filter-grid">
+                            <fieldset>
+                                <legend>Members</legend>
+                                <input type="text" id="guildMembersMin" inputmode="numeric" placeholder="Min" aria-label="Minimum members" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="guildMembersMax" inputmode="numeric" placeholder="Max" aria-label="Maximum members" autocomplete="off">
+                            </fieldset>
+                            <fieldset>
+                                <legend>Guild XP</legend>
+                                <input type="text" id="guildXpMin" inputmode="text" placeholder="Min, e.g. 500k" aria-label="Minimum guild XP" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="guildXpMax" inputmode="text" placeholder="Max, e.g. 2m" aria-label="Maximum guild XP" autocomplete="off">
+                            </fieldset>
+                            <fieldset>
+                                <legend>XP per member</legend>
+                                <input type="text" id="guildPerMemberMin" inputmode="text" placeholder="Min, e.g. 100k" aria-label="Minimum XP per member" autocomplete="off">
+                                <span>to</span>
+                                <input type="text" id="guildPerMemberMax" inputmode="text" placeholder="Max, e.g. 1m" aria-label="Maximum XP per member" autocomplete="off">
+                            </fieldset>
+                            <button type="button" id="guildFilterClear" class="toggle-btn">Clear filters</button>
+                        </div>
+                        <p class="user-filter-note">GeoPixels publishes no XP for some guilds, so a Guild XP or XP per member limit leaves them out.</p>
+                    </details>
+                    <p id="guildMeta" class="event-meta" aria-live="polite">Loading guild data…</p>
+                    <p id="guildEmpty" class="guild-empty" hidden>No guilds match. Try a different search or clear the filters.</p>
                     <div class="table-scroll" tabindex="0" role="region" aria-label="Guild table">
                         <table id="guildTable">
                             <thead>
@@ -281,6 +309,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=23"></script>
+    <script src="app.js?v=24"></script>
 </body>
 </html>
