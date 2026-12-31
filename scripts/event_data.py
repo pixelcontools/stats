@@ -64,8 +64,11 @@ def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
             return None
     if not entries:
         raise SystemExit("No profiles with eventPixels > 0. The leaderboard was not updated.")
+    updated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data = {
-        "lastUpdated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "lastUpdated": updated,
+        # Kept by a refresh of the top players only, which moves lastUpdated
+        "playersUpdated": updated,
         "scannedThrough": scanned_through,
         "profilesFound": len(profiles),
         "maxIdFound": max(p["id"] for p in profiles),

@@ -1068,7 +1068,12 @@ function addEventGuildRanking(event, section, data) {
         `${unguilded.toLocaleString()} of ${players.length.toLocaleString()} players are in no guild`
     ];
     if (data.pixelconsGuild) parts.push(`past PIXELCONS members count for ${data.pixelconsGuild}`);
-    if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
+    // The top players can be refreshed on their own, so say when the rest were checked
+    if (data.playersUpdated && data.playersUpdated !== data.lastUpdated) {
+        parts.push(`top players ${formatAsOf(data.lastUpdated)}`, `everyone else ${formatAsOf(data.playersUpdated)}`);
+    } else if (data.lastUpdated) {
+        parts.push(formatAsOf(data.lastUpdated));
+    }
     const guildMetaText = parts.join(' · ');
 
     const toggle = document.createElement('div');

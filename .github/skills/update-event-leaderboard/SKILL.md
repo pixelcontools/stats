@@ -20,7 +20,7 @@ The user asked for this skill to push without a separate confirmation. Pushing i
   `Content-Type: application/json`. No auth needed. Missing IDs return HTTP 404 `Target user not found.`
 - Field: `eventPixels` (int). Also used: `name`, `level`, `guildName`.
 - `event_leaderboard.json` shape:
-  `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}], players:[[id,name,eventPixels,guild]], pixelconsGuild}`
+  `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}], players:[[id,name,eventPixels,guild]], playersUpdated, pixelconsGuild}`
   (i=id, n=name, p=eventPixels, l=level, g=guildName). Ranked by eventPixels desc, ID asc on ties;
   players with 0 are left out. `players` lists every participant; the site groups it into the guild
   ranking, so keep it when rewriting the file.
