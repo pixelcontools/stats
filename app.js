@@ -1072,8 +1072,11 @@ async function loadGuildLeaderboard() {
     renderGuildLeaderboard();
 }
 
-// What a guild can be ranked by: x guild XP, m members, a XP per member (worked
-// out here, not in the file). null means there is nothing to rank it by.
+// Smaller guilds still show their XP per member, but get no rank for it
+const PER_MEMBER_MIN_MEMBERS = 3;
+
+// What a guild can be sorted by: x guild XP, m members, a XP per member (worked
+// out here, not in the file). null means there is nothing to sort it by.
 function guildValue(guild, key) {
     if (key !== 'a') return guild[key];
     return guild.x === null || !guild.m ? null : guild.x / guild.m;
@@ -1081,8 +1084,12 @@ function guildValue(guild, key) {
 
 function renderGuildLeaderboard() {
     const value = (guild, key) => guildValue(guild, key) ?? -1; // unpublished XP sorts last
+    const isRanked = guild => guildValue(guild, guildSort) !== null
+        && (guildSort !== 'a' || guild.m >= PER_MEMBER_MIN_MEMBERS);
+    // Ranked guilds first, so a row's position is its rank
     const guilds = [...guildData.guilds].sort((a, b) =>
-        value(b, guildSort) - value(a, guildSort)
+        isRanked(b) - isRanked(a)
+        || value(b, guildSort) - value(a, guildSort)
         || value(b, 'x') - value(a, 'x')
         || value(b, 'm') - value(a, 'm')
         || a.n.localeCompare(b.n));
@@ -1090,6 +1097,7 @@ function renderGuildLeaderboard() {
     const parts = [`${guilds.length.toLocaleString()} guilds`, formatAsOf(guildData.lastUpdated)];
     const unlisted = guilds.filter(guild => guild.x === null).length;
     if (unlisted) parts.push(`GeoPixels publishes no XP for ${unlisted} of them`);
+    if (guildSort === 'a') parts.push(`only guilds with ${PER_MEMBER_MIN_MEMBERS} or more members are ranked`);
     document.getElementById('guildMeta').textContent = parts.join(' · ');
 
     const none = '<span class="event-no-guild">—</span>';
@@ -1097,7 +1105,7 @@ function renderGuildLeaderboard() {
         const perMember = guildValue(guild, 'a');
         return `
         <tr data-guild="${escapeHtml(guild.n)}"${guild.p ? ' class="event-member-row"' : ''}>
-            <td>${guildValue(guild, guildSort) === null ? none : index + 1}</td>
+            <td>${isRanked(guild) ? index + 1 : none}</td>
             <td><button type="button" class="guild-name">${escapeHtml(guild.n)}</button>${guild.p ? ' <span class="event-member-badge" title="PIXELCONS guild">💛💙</span>' : ''}</td>
             <td>${guild.m.toLocaleString()}${guild.c ? `<span class="guild-limit"> / ${guild.c.toLocaleString()}</span>` : ''}</td>
             <td>${guild.x === null ? none : guild.x.toLocaleString()}</td>
