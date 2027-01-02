@@ -86,9 +86,11 @@ Remove-Job $job -ErrorAction SilentlyContinue
 
 ```bash
 cd <repo-root>
-git add userdata_pixelcons.json global_leaderboard.json user_directory.json event_leaderboard.json guild_leaderboard.json user_guilds.json user_colors.json
+git add userdata_pixelcons.json global_leaderboard.json user_directory.json guild_leaderboard.json user_guilds.json user_colors.json
 git commit -m "chore: refresh color ownership data"
 git push origin main
 ```
+
+Event files: add the current event's `event_<name>.json` only while an event is running (`EVENT_PATH` in `scripts/event_data.py` is set). None is running since Christmas 2026 ended on January 2, 2027; `event_leaderboard.json` holds its final standings, so don't change or commit it.
 
 Explain: pushing to `main` triggers the GitHub Actions deploy workflow (`.github/workflows/deploy.yml`) which automatically copies `userdata_pixelcons.json` into `docs/` and redeploys the GitHub Pages site.

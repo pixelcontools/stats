@@ -2,6 +2,9 @@
 Scan GeoPixels user IDs 1–25000 for eventPixels and write event_leaderboard.json
 (top 100) for the stats site's Events tab.
 
+Only works while an event is running (EVENT_PATH in event_data.py), and writes
+that event's file.
+
 Usage:
     python scripts/fetch_events.py                 # scan 1..25000
     python scripts/fetch_events.py --max-id 30000  # scan further
@@ -102,6 +105,8 @@ def main():
     parser.add_argument("--from-raw", help="Build from a raw profile dump instead of the API")
     parser.add_argument("--known", action="store_true", help="Only recheck known event players")
     args = parser.parse_args()
+    if EVENT_PATH is None:
+        raise SystemExit("No event is running (EVENT_PATH is None in scripts/event_data.py). Nothing was fetched.")
 
     if args.from_raw:
         with open(args.from_raw, encoding="utf-8") as f:

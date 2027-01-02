@@ -966,9 +966,14 @@ function escapeHtml(text) {
 
 // One section per event, newest first. A new event gets its own data file, named
 // here and in EVENT_PATH in scripts/event_data.py, so earlier tables are kept.
+// `ended` marks a finished event: its table shows as final instead of "as of".
 const EVENTS = [
-    { name: 'Christmas 2026', file: 'event_leaderboard.json' }
+    { name: 'Christmas 2026', file: 'event_leaderboard.json', ended: 'January 2, 2027' }
 ];
+
+function finalNote(event) {
+    return `final standings · ended ${event.ended}`;
+}
 
 // One collapsible section per event; the newest starts open
 function loadEventLeaderboards() {
@@ -1000,7 +1005,8 @@ async function loadEventLeaderboard(event, section) {
         const entries = data.entries || [];
         const parts = [`Top ${entries.length} players by event pixels`];
         if (data.participants) parts.push(`${data.participants.toLocaleString()} players with event pixels`);
-        if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
+        if (event.ended) parts.push(finalNote(event));
+        else if (data.lastUpdated) parts.push(formatAsOf(data.lastUpdated));
         meta.textContent = parts.join(' · ');
         section.querySelector('tbody').innerHTML = renderPlayerRows(entries, 'p');
         if (data.players) addEventGuildRanking(event, section, data);
@@ -1019,8 +1025,8 @@ function eventPlayers(data) {
     return [...players.values()].sort((a, b) => b.pixels - a.pixels || a.id - b.id);
 }
 
-// Players count for the guild they are in now. Past PIXELCONS members do not count
-// for PIXELCONS here, unlike elsewhere on the site.
+// Players count for the guild they were in when last checked. Past PIXELCONS
+// members do not count for PIXELCONS here, unlike elsewhere on the site.
 function rankEventGuilds(players) {
     const guilds = new Map();
     players.forEach((player, index) => {
@@ -1068,7 +1074,9 @@ function addEventGuildRanking(event, section, data) {
         `${unguilded.toLocaleString()} of ${players.length.toLocaleString()} players are in no guild`
     ];
     // The top players can be refreshed on their own, so say when the rest were checked
-    if (data.playersUpdated && data.playersUpdated !== data.lastUpdated) {
+    if (event.ended) {
+        parts.push(finalNote(event));
+    } else if (data.playersUpdated && data.playersUpdated !== data.lastUpdated) {
         parts.push(`top players ${formatAsOf(data.lastUpdated)}`, `everyone else ${formatAsOf(data.playersUpdated)}`);
     } else if (data.lastUpdated) {
         parts.push(formatAsOf(data.lastUpdated));

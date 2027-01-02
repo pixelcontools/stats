@@ -1,15 +1,22 @@
 ---
 name: update-event-leaderboard
-description: "Use when the user asks to update, refresh, or rescan the event leaderboard / event pixels / Events tab on pixelcontools.github.io/stats. Scans GeoPixels user IDs 1–25000 for eventPixels, rebuilds event_leaderboard.json (top 100), validates locally in the browser, commits and pushes to main, waits for the Pages deploy, and confirms the live site serves the new data."
+description: "Use when the user asks to update, refresh, or rescan the event leaderboard / event pixels / Events tab on pixelcontools.github.io/stats, or to start or end an event. No event is running since Christmas 2026 ended on 2027-01-02, and its final table must not be rebuilt. While an event runs, it scans GeoPixels user IDs 1–25000 for eventPixels, rebuilds that event's file (top 100), validates locally in the browser, commits and pushes to main, waits for the Pages deploy, and confirms the live site serves the new data."
 argument-hint: "Optional: --max-id N to scan past 25000"
 ---
 
 # Update Event Leaderboard
 
+## Check first: is an event running?
+
+`EVENT_PATH` in `scripts/event_data.py` says so. While it is `None`, no event is running:
+don't scan, and don't change `event_leaderboard.json` (the final Christmas 2026 standings,
+ended January 2, 2027). Tell the user that no event is running. If a new one has started,
+follow "Starting a new event" first.
+
 ## What This Skill Does
 
 Refreshes the **Events** tab (`#events`) of https://pixelcontools.github.io/stats/ end to end:
-scan → rebuild `event_leaderboard.json` → local check → commit + push → deploy → live check.
+scan → rebuild `event_<name>.json` → local check → commit + push → deploy → live check.
 
 The user asked for this skill to push without a separate confirmation. Pushing is part of the job.
 
@@ -19,7 +26,7 @@ The user asked for this skill to push without a separate confirmation. Pushing i
 - Endpoint: `POST https://geopixels.net/GetUserProfile`, body `{"targetId": <id>}`, header
   `Content-Type: application/json`. No auth needed. Missing IDs return HTTP 404 `Target user not found.`
 - Field: `eventPixels` (int). Also used: `name`, `level`, `guildName`.
-- `event_leaderboard.json` shape:
+- Event file shape:
   `{lastUpdated, scannedThrough, profilesFound, maxIdFound, participants, entries:[{i,n,p,l,g}], players:[[id,name,eventPixels,guild]], playersUpdated, pixelconsGuild}`
   (i=id, n=name, p=eventPixels, l=level, g=guildName). Ranked by eventPixels desc, ID asc on ties;
   players with 0 are left out. `players` lists every participant; the site groups it into the guild
@@ -28,21 +35,28 @@ The user asked for this skill to push without a separate confirmation. Pushing i
   `scripts/event_data.py` (shared builder). `scripts/fetch_users.py` (full PIXELCONS scan, also 25k)
   writes the same leaderboard as a by-product, so after a full stats scan the event data is already fresh.
 - Deploy: `.github/workflows/deploy.yml` copies every `event_*.json` into `docs/` on every push to `main`.
-- `app.js` loads each file in `EVENTS` with `cache: 'no-cache'`; PIXELCONS members in the top 100
+- `app.js` loads each file in `EVENTS` with `cache: 'no-cache'` (an entry with `ended` shows as final standings); PIXELCONS members in the top 100
   are highlighted and clickable.
 
 ## Starting a new event
 
 Each event keeps its own file, so finished tables stay on the page. `event_leaderboard.json` is
-Christmas 2026. When a new event starts, before the first scan:
+Christmas 2026. Before the first scan of a new event:
 
-1. In `scripts/event_data.py`, point `EVENT_PATH` at a new `event_<name>.json`.
+1. In `scripts/event_data.py`, set `EVENT_PATH = Path("event_<name>.json")`.
 2. In `app.js`, add `{ name: '<Event name>', file: 'event_<name>.json' }` at the top of `EVENTS`,
    and bump the `app.js?v=` number in `index.html`.
 3. Commit the new file with those changes. The deploy copies every `event_*.json`.
 
-Use the new file name wherever the steps below say `event_leaderboard.json`. If a scan's scores are
+Use the new file name wherever the steps below say `event_<name>.json`. If a scan's scores are
 far lower than the current file's (a reset or a new event), nothing is written and a warning says so.
+
+## Ending an event
+
+1. Publish the last scores with the steps below (`--known` is enough after a recent full scan).
+2. In `scripts/event_data.py`, set `EVENT_PATH = None`.
+3. In `app.js`, give the event's `EVENTS` entry `ended: '<Month day, year>'`, and bump `app.js?v=`.
+4. Commit and push, then check the live Events tab says "final standings".
 
 ## Procedure
 
@@ -89,9 +103,9 @@ To rebuild from an existing raw dump instead of the API (no network):
 ```bash
 PYTHONIOENCODING=utf-8 python - <<'EOF'
 import json, subprocess
-new = json.load(open("event_leaderboard.json", encoding="utf-8"))
+new = json.load(open("event_<name>.json", encoding="utf-8"))
 try:
-    old = json.loads(subprocess.check_output(["git", "show", "HEAD:event_leaderboard.json"]).decode("utf-8"))
+    old = json.loads(subprocess.check_output(["git", "show", "HEAD:event_<name>.json"]).decode("utf-8"))
 except subprocess.CalledProcessError:
     old = {"entries": [], "participants": 0}
 oldp = {e["i"]: e["p"] for e in old["entries"]}
@@ -129,7 +143,7 @@ Stage only what this update changed — never `git add -A` (the repo has unrelat
 
 ```bash
 cd "$HOME/Documents/GitHub/stats"
-git add event_leaderboard.json            # plus any script changes from Step 2
+git add event_<name>.json                 # plus any script changes from Step 2
 git commit -m "chore: refresh event leaderboard (<YYYY-MM-DD>)"
 git push origin main
 ```
@@ -148,7 +162,7 @@ Confirm `headSha` equals the pushed commit (`git rev-parse HEAD`). Deploys take 
 ### Step 7 — Verify the live site
 
 ```bash
-curl -s "https://pixelcontools.github.io/stats/event_leaderboard.json?nocache=$(date +%s)" \
+curl -s "https://pixelcontools.github.io/stats/event_<name>.json?nocache=$(date +%s)" \
   | python -c "import sys,json; d=json.load(sys.stdin); print(d['lastUpdated'], len(d['entries']), d['entries'][0])"
 ```
 

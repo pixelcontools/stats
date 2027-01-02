@@ -8,9 +8,10 @@ from tempfile import NamedTemporaryFile
 from member_data import PIXELCONS_LEADER_ID
 
 
-# The current event's table (Christmas 2026). For a new event, point this at a new
-# event_<name>.json and add it to EVENTS in app.js, so earlier tables are kept.
-EVENT_PATH = Path("event_leaderboard.json")
+# The running event's table, or None while no event is running. To start the next one,
+# set this to Path("event_<name>.json") and add that file to EVENTS in app.js, so earlier
+# tables are kept. Christmas 2026 (event_leaderboard.json) ended on January 2, 2027.
+EVENT_PATH = None
 TOP_N = 100
 
 
@@ -49,7 +50,13 @@ def scores_reset(previous, entries, participants):
 
 
 def write_leaderboard(profiles, scanned_through, top_n=TOP_N):
-    """Write the current event's table. Returns None, writing nothing, if scores reset."""
+    """Write the running event's table.
+
+    Returns None, writing nothing, if no event is running or the scores reset.
+    """
+    if EVENT_PATH is None:
+        print("No event is running, so no event file was written.")
+        return None
     entries = build_leaderboard(profiles, top_n)
     ranked = rank_participants(profiles)
     participants = len(ranked)
